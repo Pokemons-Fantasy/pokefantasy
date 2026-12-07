@@ -84,7 +84,7 @@ public class TeamTransferService {
     /** 409 si {@code pick} sigue bloqueado (ver {@link #isLocked}). */
     public void requireUnlocked(DraftPick pick, LeagueEntity league, ScheduleEntity schedule) {
         if (isLocked(pick, league, schedule)) {
-            throw new IllegalStateException(rulesResolver.forLeague(league).lockedMessage(pick));
+            throw new IllegalStateException(rulesResolver.forLeague(league).lockedMessage(pick, schedule));
         }
     }
 

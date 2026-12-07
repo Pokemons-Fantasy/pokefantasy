@@ -2,6 +2,7 @@ package com.villu.pokefantasy.commands.schedule;
 
 import com.villu.pokefantasy.exception.ShowdownUnavailableException;
 import com.villu.pokefantasy.mediator.Mediator;
+import com.villu.pokefantasy.commands.schedule.replay.ReplayCandidates;
 import com.villu.pokefantasy.commands.schedule.replay.ReplayImportContext;
 import com.villu.pokefantasy.ports.ShowdownPort;
 import com.villu.pokefantasy.ports.ShowdownReplay;
@@ -44,7 +45,7 @@ class ScheduleFacadeTest {
     }
 
     private static final ReplayImportContext CTX = new ReplayImportContext("ash", "misty", "ash", "misty",
-            "gen9doublescustomgame", 1000L, java.util.Set.of(), null, null, 3, null);
+            "gen9doublescustomgame", 1000L, 1000L + ReplayCandidates.WEEK_SECONDS, java.util.Set.of(), null, null, 3, null);
 
     private static ShowdownReplay replay(String id, long uploadtime) {
         return new ShowdownReplay(id, "gen9doublescustomgame", List.of("Ash", "Misty"),

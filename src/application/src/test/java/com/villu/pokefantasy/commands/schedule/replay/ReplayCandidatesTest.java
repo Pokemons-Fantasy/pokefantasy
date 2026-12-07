@@ -16,7 +16,7 @@ class ReplayCandidatesTest {
     private static final long FROM = 1_700_000_000L;
 
     private static ReplayImportContext ctx(MatchLineup ashLineup) {
-        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM,
+        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM, FROM + ReplayCandidates.WEEK_SECONDS,
                 Set.of("used-1"), ashLineup, null, 3, null);
     }
 
@@ -127,7 +127,7 @@ class ReplayCandidatesTest {
     @Test
     void evaluate_withoutDate_noWeekFilter() {
         ReplayImportContext noDate = new ReplayImportContext("ash", "misty", "ashketchum", "mistyw",
-                "gen9doublescustomgame", null, Set.of(), null, null, 3, null);
+                "gen9doublescustomgame", null, null, Set.of(), null, null, 3, null);
 
         assertThat(ReplayCandidates.evaluate(noDate, List.of(ok("r", "Ash Ketchum", null, null, 1L)))
                 .getFirst().isSelectable()).isTrue();
@@ -156,7 +156,7 @@ class ReplayCandidatesTest {
     }
 
     private static ReplayImportContext bo(int bestOf, Long marketClosed) {
-        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM,
+        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM, FROM + ReplayCandidates.WEEK_SECONDS,
                 Set.of(), null, null, bestOf, marketClosed);
     }
 
