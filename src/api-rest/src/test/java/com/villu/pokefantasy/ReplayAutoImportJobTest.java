@@ -2,6 +2,7 @@ package com.villu.pokefantasy;
 
 import com.villu.pokefantasy.commands.schedule.ScheduleFacade;
 import com.villu.pokefantasy.commands.schedule.replay.AutoImportTarget;
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.exception.ShowdownUnavailableException;
 import com.villu.pokefantasy.ports.ShowdownReplay;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +39,7 @@ class ReplayAutoImportJobTest {
     @Test
     void importsEveryTargetWithASeries_evenIfOthersFail() throws Exception {
         List<ShowdownReplay> series = List.of(new ShowdownReplay("g1", "gen9doublescustomgame", List.of(), "", 1L));
-        when(scheduleFacade.autoImportTargets()).thenReturn(List.of(RACED, DOWN, EMPTY, OK));
+        when(scheduleFacade.autoImportTargets(LeagueFormat.STANDARD)).thenReturn(List.of(RACED, DOWN, EMPTY, OK));
         // Importado a mano mientras tanto: el comando relee y ve el partido completado.
         when(scheduleFacade.pickAutoImport(RACED)).thenReturn(Optional.of(series));
         org.mockito.Mockito.doThrow(new IllegalStateException("El resultado de este partido ya se ha registrado."))
@@ -55,10 +56,22 @@ class ReplayAutoImportJobTest {
 
     @Test
     void listingFails_doesNothing() throws Exception {
-        when(scheduleFacade.autoImportTargets()).thenThrow(new RuntimeException("mongo down"));
+        when(scheduleFacade.autoImportTargets(LeagueFormat.STANDARD)).thenThrow(new RuntimeException("mongo down"));
 
         job.importReplays();
 
         verify(scheduleFacade, never()).pickAutoImport(any());
+    }
+
+    @Test
+    void importExpressReplays_pideLasExpress() throws Exception {
+        List<ShowdownReplay> series = List.of(new ShowdownReplay("g1", "gen9doublescustomgame", List.of(), "", 1L));
+        when(scheduleFacade.autoImportTargets(LeagueFormat.EXPRESS)).thenReturn(List.of(OK));
+        when(scheduleFacade.pickAutoImport(OK)).thenReturn(Optional.of(series));
+
+        job.importExpressReplays();
+
+        verify(scheduleFacade).importSeriesAsSystem(OK, series);
+        verify(scheduleFacade, never()).autoImportTargets(LeagueFormat.STANDARD);
     }
 }

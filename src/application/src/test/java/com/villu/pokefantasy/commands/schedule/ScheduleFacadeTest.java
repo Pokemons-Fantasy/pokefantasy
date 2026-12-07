@@ -239,9 +239,9 @@ class ScheduleFacadeTest {
 
     @Test
     void autoImportTargets_listsThem() throws Exception {
-        when(mediator.send(new ListAutoImportTargetsCommand())).thenReturn(List.of(TARGET));
+        when(mediator.send(new ListAutoImportTargetsCommand(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS))).thenReturn(List.of(TARGET));
 
-        assertThat(facade.autoImportTargets()).containsExactly(TARGET);
+        assertThat(facade.autoImportTargets(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS)).containsExactly(TARGET);
     }
 
     @Test

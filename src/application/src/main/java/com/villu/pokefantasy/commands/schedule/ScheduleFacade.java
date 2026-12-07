@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.schedule;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.commands.standings.GetSeasonStatsCommand;
 import com.villu.pokefantasy.commands.standings.GetStandingsCommand;
 import com.villu.pokefantasy.commands.schedule.lineup.PokepasteCheck;
@@ -88,8 +89,8 @@ public class ScheduleFacade {
     }
 
     /** Partidos que el import automático debe mirar (para el job). */
-    public List<AutoImportTarget> autoImportTargets() throws Exception {
-        return mediator.send(new ListAutoImportTargetsCommand());
+    public List<AutoImportTarget> autoImportTargets(LeagueFormat format) throws Exception {
+        return mediator.send(new ListAutoImportTargetsCommand(format));
     }
 
     /**

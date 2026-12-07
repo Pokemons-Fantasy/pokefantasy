@@ -28,4 +28,19 @@ class LeagueRepositoryImplTest {
         assertThat(query.getValue().getQueryObject()).isEqualTo(new Document("createdBy", "ash"));
         assertThat(count).isEqualTo(4L);
     }
+
+    @Test
+    void findExpressInPlay_soloExpressDelFinde() {
+        MongoTemplate mongoTemplate = mock(MongoTemplate.class);
+        LeagueEntity league = new LeagueEntity();
+        when(mongoTemplate.find(any(Query.class), eq(LeagueEntity.class))).thenReturn(java.util.List.of(league));
+
+        var result = new LeagueRepositoryImpl(mongoTemplate).findExpressInPlay(java.util.List.of("2026-12-12", "2026-12-11"));
+
+        ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(query.capture(), eq(LeagueEntity.class));
+        assertThat(query.getValue().getQueryObject()).isEqualTo(new Document("format", "EXPRESS")
+                .append("expressWeekend", new Document("$in", java.util.List.of("2026-12-12", "2026-12-11"))));
+        assertThat(result).containsExactly(league);
+    }
 }
