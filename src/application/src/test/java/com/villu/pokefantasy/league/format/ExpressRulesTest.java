@@ -219,6 +219,22 @@ class ExpressRulesTest {
                 .doesNotThrowAnyException();
     }
 
+    /** Revelar antes del torneo gastaría la protección (2 h) antes de poder jugar y dejaría la alineación a la vista. */
+    @Test
+    void requireLineupOpen_revelarAntesDelFinde_409() {
+        ScheduleEntity schedule = schedule();
+        Match ashVsMisty = find(schedule, "m1");
+        ashVsMisty.setPlayer2Lineup(lineup(FRIDAY.minusHours(1), "Starmie"));   // misty ya declaró: ash revelaría
+        assertThatThrownBy(() -> rulesAt(FRIDAY).requireLineupOpen(schedule, jornada1(schedule), ashVsMisty, null, "ash"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("misty ya ha declarado: las alineaciones se revelan desde el sábado a las 00:00, "
+                        + "declara la tuya cuando empiece el torneo.");
+
+        assertThatCode(() -> rulesAt(LocalDateTime.of(2026, 12, 12, 0, 0))
+                .requireLineupOpen(schedule, jornada1(schedule), ashVsMisty, null, "ash"))
+                .doesNotThrowAnyException();
+    }
+
     @Test
     void requireLineupOpen_otroReveladoProtegido_409() {
         ScheduleEntity schedule = schedule();

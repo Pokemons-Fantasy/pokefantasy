@@ -86,8 +86,9 @@ public class ExpressRules implements LeagueFormatRules {
     }
 
     /**
-     * Cualquier partido pendiente hasta que acaba el torneo. Quien revela no puede tener (ni su rival) otro partido
-     * revelado y protegido: así nadie blinda a la vez más de un equipo.
+     * Cualquier partido pendiente hasta que acaba el torneo. Revelar (declarar con la del rival ya enviada) solo desde
+     * el sábado 00:00, y quien revela no puede tener (ni su rival) otro partido revelado y protegido: así nadie blinda
+     * a la vez más de un equipo.
      */
     @Override
     public void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
@@ -105,6 +106,11 @@ public class ExpressRules implements LeagueFormatRules {
             return;
         }
         String rival = isPlayer1 ? match.getPlayer2() : match.getPlayer1();
+        // Revelar antes del torneo gastaría la protección antes de poder jugar y dejaría la alineación a la vista.
+        if (now().isBefore(weekend.start())) {
+            throw new IllegalStateException(rival + " ya ha declarado: las alineaciones se revelan desde el sábado a "
+                    + "las 00:00, declara la tuya cuando empiece el torneo.");
+        }
         if (hasOtherProtectedReveal(schedule, match, username)) {
             throw new IllegalStateException(
                     "Ya tienes otro partido con las alineaciones reveladas y sin resultado: juégalo antes.");
