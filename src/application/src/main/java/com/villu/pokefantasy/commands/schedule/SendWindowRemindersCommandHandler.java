@@ -13,13 +13,16 @@ public class SendWindowRemindersCommandHandler implements CommandHandler<SendWin
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
     private final WindowReminderService windowReminderService;
+    private final ExpressReminderService expressReminderService;
 
     public SendWindowRemindersCommandHandler(ScheduleRepository scheduleRepository,
                                              LeagueRepository leagueRepository,
-                                             WindowReminderService windowReminderService) {
+                                             WindowReminderService windowReminderService,
+                                             ExpressReminderService expressReminderService) {
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
         this.windowReminderService = windowReminderService;
+        this.expressReminderService = expressReminderService;
     }
 
     @Override
@@ -28,7 +31,8 @@ public class SendWindowRemindersCommandHandler implements CommandHandler<SendWin
         // calendario lo refleja y no se repite (y si guardan a la vez, @Version hace reintentar a una).
         ScheduleEntity schedule = scheduleRepository.findByLeagueId(command.leagueId()).orElse(null);
         LeagueEntity league = leagueRepository.findById(command.leagueId()).orElse(null);
-        if (schedule == null || league == null || !windowReminderService.sendDue(schedule, league)) {
+        if (schedule == null || league == null || !(league.isExpress()
+                ? expressReminderService.sendDue(league, schedule) : windowReminderService.sendDue(schedule, league))) {
             return false;
         }
         scheduleRepository.save(schedule);
