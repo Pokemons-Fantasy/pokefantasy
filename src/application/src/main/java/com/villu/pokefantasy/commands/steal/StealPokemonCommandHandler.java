@@ -73,6 +73,7 @@ public class StealPokemonCommandHandler implements CommandHandler<StealPokemonCo
         String victim = targetPick.getUsername();
 
         teamTransferService.requireUnlocked(targetPick, market.league(), market.schedule());
+        teamTransferService.requireRoomInTeam(market, stealer, "Libera un Pokémon para robar.");
 
         int stealPrice = stealClauseService.currentClause(league, targetPick);
 

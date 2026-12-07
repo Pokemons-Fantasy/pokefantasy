@@ -187,6 +187,43 @@ class TeamTransferServiceTest {
         assertThatCode(() -> withRealWindows().requireUnlocked(lockedThrough(2), league, null)).doesNotThrowAnyException();
     }
 
+    // ── requireRoomInTeam ────────────────────────────────────────────────────
+
+    @Test
+    void requireRoomInTeam_conElEquipoLleno_da409ConTamanoYMaximo() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(2).build());
+
+        assertThatThrownBy(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "Libera un Pokémon para robar."))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Tu equipo está lleno (2/2). Libera un Pokémon para robar.");
+    }
+
+    @Test
+    void requireRoomInTeam_porEncimaDelMaximo_daElTamanoReal() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(1).build());
+
+        assertThatThrownBy(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "Libera un Pokémon para robar."))
+                .hasMessage("Tu equipo está lleno (2/1). Libera un Pokémon para robar.");
+    }
+
+    @Test
+    void requireRoomInTeam_conHueco_noLanza() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(3).build());
+
+        assertThatCode(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "x")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireRoomInTeam_sinMaxTeamSize_usa10() {
+        for (int i = 0; i < 7; i++) draft.getPicks().add(new DraftPick("ash", "p" + i, i, 3, Instant.EPOCH, null, null));
+        TeamTransferService.Market market = marketAtJornada3();
+        assertThatCode(() -> service.requireRoomInTeam(market, "ash", "x")).doesNotThrowAnyException(); // 9
+
+        draft.getPicks().add(new DraftPick("ash", "p9", 9, 3, Instant.EPOCH, null, null));
+        assertThatThrownBy(() -> service.requireRoomInTeam(market, "ash", "x"))
+                .hasMessage("Tu equipo está lleno (10/10). x");
+    }
+
     @Test
     void charge() {
         LeagueMember ash = league.getMembers().getFirst();
