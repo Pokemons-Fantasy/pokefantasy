@@ -1,6 +1,7 @@
 package com.villu.pokefantasy.team;
 
 import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
+import com.villu.pokefantasy.commands.schedule.LineupWithdrawalService;
 import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.dto.LeagueRole;
 import com.villu.pokefantasy.dto.MatchStatus;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +44,7 @@ class TeamTransferServiceTest {
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private LeagueRepository leagueRepository;
     @Mock private JornadaWindowService jornadaWindowService;
+    @Mock private LineupWithdrawalService lineupWithdrawal;
 
     private TeamTransferService service;
     private DraftEntity draft;
@@ -49,7 +52,7 @@ class TeamTransferServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService));
+        service = new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService), lineupWithdrawal);
         draft = new DraftEntity();
         draft.setStatus(DraftStatus.COMPLETED);
         draft.setPicks(new ArrayList<>(List.of(
@@ -125,7 +128,7 @@ class TeamTransferServiceTest {
 
     /** Servicio con el {@link JornadaWindowService} real: el bloqueo se deriva del calendario. */
     private TeamTransferService withRealWindows() {
-        return new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService()));
+        return new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService()), lineupWithdrawal);
     }
 
     private static ScheduleEntity.Jornada jornada(int round, MatchStatus... statuses) {
@@ -221,6 +224,37 @@ class TeamTransferServiceTest {
     }
 
     @Test
+    void transfer_retiraLaAlineacionDelAnteriorDueño() {
+        TeamTransferService.Market market = marketAtJornada3();
+
+        service.transfer(market, draft.getPicks().get(1), "misty", Instant.now());
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "rattata");
+    }
+
+    @Test
+    void replaceWithBench_retiraLaDelQueSale() {
+        TeamTransferService.Market market = marketAtJornada3();
+        ClosedListEntity pidgey = new ClosedListEntity();
+        pidgey.setPokemonName("pidgey");
+        pidgey.setPokemonId(16);
+
+        service.replaceWithBench(market, draft.getPicks().get(1), pidgey);
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "rattata");
+    }
+
+    @Test
+    void releaseToBench_retira() {
+        TeamTransferService.Market market = marketAtJornada3();
+
+        service.releaseToBench(market, draft.getPicks().getFirst());
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "pikachu");
+        assertThat(draft.ownedPokemonNames()).containsExactly("rattata");
+    }
+
+    @Test
     void benchMoves() {
         ClosedListEntity eevee = new ClosedListEntity();
         eevee.setPokemonName("eevee");
@@ -247,7 +281,7 @@ class TeamTransferServiceTest {
         assertThat(replaced.getLockedThroughJornada()).isEqualTo(3);
         assertThat(replaced.getLockedUntil()).isNull();
 
-        service.releaseToBench(draft, replaced);
+        service.releaseToBench(market, replaced);
         assertThat(draft.ownedPokemonNames()).containsExactlyInAnyOrder("pikachu", "eevee");
     }
 }

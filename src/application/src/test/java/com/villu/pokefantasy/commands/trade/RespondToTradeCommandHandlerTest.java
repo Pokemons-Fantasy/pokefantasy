@@ -62,7 +62,7 @@ class RespondToTradeCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new RespondToTradeCommandHandler(
                 tradeRepository, draftRepository, leagueRepository,
-                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService)),
+                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService), org.mockito.Mockito.mock(com.villu.pokefantasy.commands.schedule.LineupWithdrawalService.class)),
                 activityEventRepository);
     }
 
@@ -130,6 +130,54 @@ class RespondToTradeCommandHandlerTest {
         assertThat(trade.getStatus()).isEqualTo(TradeStatus.ACCEPTED);
         verify(draftRepository).save(draft);
         verify(leagueRepository).save(league);
+    }
+
+    @Test
+    void respondToTrade_conPickProtegido_409() {
+        // Liga express el sábado a las 10:30; ash reveló con pikachu a las 10:00 (protegido hasta las 12:00).
+        java.time.LocalDateTime now = java.time.LocalDateTime.of(2026, 12, 12, 10, 30);
+        java.time.ZoneId zone = com.villu.pokefantasy.commands.schedule.JornadaWindowService.LEAGUE_ZONE;
+        RespondToTradeCommandHandler expressHandler = new RespondToTradeCommandHandler(
+                tradeRepository, draftRepository, leagueRepository,
+                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository,
+                        com.villu.pokefantasy.league.format.FormatRulesFixtures.at(jornadaWindowService,
+                                java.time.Clock.fixed(now.atZone(zone).toInstant(), zone)),
+                        org.mockito.Mockito.mock(com.villu.pokefantasy.commands.schedule.LineupWithdrawalService.class)),
+                activityEventRepository);
+        TradeEntity trade = pendingTrade();
+        when(tradeRepository.findById("t1")).thenReturn(Optional.of(trade));
+
+        DraftEntity draft = new DraftEntity();
+        draft.setStatus(DraftStatus.COMPLETED);
+        draft.setPicks(new ArrayList<>(List.of(
+                new DraftPick("ash", "pikachu", 25, 1, Instant.now(), null, null),
+                new DraftPick("brock", "onix", 95, 1, Instant.now(), null, null))));
+        when(draftRepository.findLatestByLeagueId("l1")).thenReturn(Optional.of(draft));
+
+        ScheduleEntity.Match match = new ScheduleEntity.Match("m1", "ash", "misty", null,
+                com.villu.pokefantasy.dto.MatchStatus.PENDING);
+        Instant revealed = now.minusMinutes(30).atZone(zone).toInstant();
+        match.setPlayer1Lineup(new ScheduleEntity.MatchLineup(List.of("Pikachu"), null, List.of(), revealed));
+        match.setPlayer2Lineup(new ScheduleEntity.MatchLineup(List.of("Starmie"), null, List.of(), revealed));
+        ScheduleEntity schedule = new ScheduleEntity();
+        schedule.setLeagueId("l1");
+        schedule.setJornadas(new ArrayList<>(List.of(new ScheduleEntity.Jornada(1, new ArrayList<>(List.of(match)), null))));
+        when(scheduleRepository.findByLeagueId("l1")).thenReturn(Optional.of(schedule));
+
+        LeagueEntity league = new LeagueEntity();
+        league.setId("l1");
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        league.setMembers(List.of(
+                new LeagueMember("ash", LeagueRole.USER, 500),
+                new LeagueMember("brock", LeagueRole.USER, 200)));
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
+
+        assertThatThrownBy(() -> expressHandler.handle(new RespondToTradeCommand("l1", "t1", "brock", true)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("'pikachu' está en una alineación revelada: no se puede mover hasta que haya resultado (o hasta las 12:00).");
+        verify(draftRepository, never()).save(any());
+        verify(leagueRepository, never()).save(any());
     }
 
     // ── Error paths ───────────────────────────────────────────────────────────

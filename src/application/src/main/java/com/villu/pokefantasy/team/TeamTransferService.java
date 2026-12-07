@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.team;
 
+import com.villu.pokefantasy.commands.schedule.LineupWithdrawalService;
 import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
 import com.villu.pokefantasy.league.format.LeagueFormatRules;
@@ -36,13 +37,16 @@ public class TeamTransferService {
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
     private final LeagueFormatRulesResolver rulesResolver;
+    private final LineupWithdrawalService lineupWithdrawal;
 
     public TeamTransferService(DraftRepository draftRepository, ScheduleRepository scheduleRepository,
-                               LeagueRepository leagueRepository, LeagueFormatRulesResolver rulesResolver) {
+                               LeagueRepository leagueRepository, LeagueFormatRulesResolver rulesResolver,
+                               LineupWithdrawalService lineupWithdrawal) {
         this.draftRepository = draftRepository;
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
         this.rulesResolver = rulesResolver;
+        this.lineupWithdrawal = lineupWithdrawal;
     }
 
     /**
@@ -109,6 +113,7 @@ public class TeamTransferService {
      * personalizado, que hereda el nuevo dueño.
      */
     public void transfer(Market market, DraftPick pick, String newOwner, Instant now) {
+        withdrawLineups(market, pick);
         pick.setUsername(newOwner);
         market.rules().lockOnEntry(pick, market.schedule());
         pick.setPickedAt(now);
@@ -134,10 +139,18 @@ public class TeamTransferService {
                 entry.getPokemonId(), given.getRound(), given.getPickedAt(), null, null);
         market.rules().lockOnEntry(pick, market.schedule());
         draft.getPicks().set(index, pick);
+        withdrawLineups(market, given);
     }
 
     /** El Pokémon vuelve a la banca (liberación). */
-    public void releaseToBench(DraftEntity draft, DraftPick pick) {
-        draft.getPicks().remove(pick);
+    public void releaseToBench(Market market, DraftPick pick) {
+        market.draft().getPicks().remove(pick);
+        withdrawLineups(market, pick);
+    }
+
+    /** {@code pick} deja el equipo de su dueño actual: sus alineaciones sin revelar que lo llevan se retiran. */
+    private void withdrawLineups(Market market, DraftPick pick) {
+        lineupWithdrawal.withdrawContaining(market.schedule(), market.league().getId(), pick.getUsername(),
+                pick.getPokemonName());
     }
 }

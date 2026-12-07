@@ -75,7 +75,7 @@ public class ReleasePokemonCommandHandler implements CommandHandler<ReleasePokem
 
         // --- Execute ---
 
-        teamTransferService.releaseToBench(draft, pick);
+        teamTransferService.releaseToBench(market, pick);
         draftRepository.save(draft);
 
         // Add coins to member (reward = 0 if tier unknown, safe fallback)
