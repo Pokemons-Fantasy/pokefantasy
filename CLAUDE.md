@@ -134,7 +134,7 @@ Parecen raras o mejorables pero son a propósito. Antes de cambiarlas, leer la n
 - **La autenticación se guarda en la petición** (`SecurityContextRepository` = `RequestAttributeSecurityContextRepository`, sin sesión): Spring Security autoriza cada dispatch y el ASYNC que cierra un SSE no pasa por `JwtAuthFilter` (ADR-011).
 - **Ventanas evaluadas en `Europe/Madrid`** aunque Render corra en UTC (ADR-003), a través de `StandardRules` (ADR-022).
 - **Bloqueo hasta fin de jornada** (`lockedThroughJornada`): lo que entra en un equipo queda bloqueado hasta que la jornada activa tenga todos sus resultados; `locked` lo calcula el back (ADR-020, sustituye a ADR-004). Es la regla de `StandardRules` (ADR-022).
-- **Las reglas que dependen del formato de liga se piden a `LeagueFormatRulesResolver.forLeague(league)`**, nunca a `JornadaWindowService` desde un handler (ADR-022).
+- **Las reglas que dependen del formato de liga se piden a `LeagueFormatRulesResolver.forLeague(league)`**, no a `JornadaWindowService`. Solo lo usan directamente `StandardRules` y lo exclusivo del formato normal: aplazar (`ShiftScheduleCommandHandler`), recordatorios (`WindowReminderService`) y la migración `JornadaLockMigration` (ADR-022).
 - **Tipos del front generados desde OpenAPI**: cambiar un DTO obliga a regenerarlos en el front (ADR-010).
 - Deshacer un resultado devuelve **las monedas que se dieron**, aunque el saldo quede negativo.
 
