@@ -84,23 +84,22 @@ public class StandardRules implements LeagueFormatRules {
 
     /** Partido pendiente de la jornada activa, con fechas y con su mercado ya cerrado (equipo congelado). */
     @Override
-    public void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
-                                  String username) {
+    public Optional<String> lineupBlockedReason(ScheduleEntity schedule, Jornada jornada, Match match,
+                                                LeagueSettings settings, String username) {
         boolean active = windows.getActiveJornada(schedule)
                 .map(a -> a.getRoundNumber() == jornada.getRoundNumber())
                 .orElse(false);
         if (match.getStatus() != MatchStatus.PENDING || !active) {
-            throw new IllegalStateException(
-                    "Solo se puede declarar la alineación de un partido pendiente de la jornada actual.");
+            return Optional.of("Solo se puede declarar la alineación de un partido pendiente de la jornada actual.");
         }
         if (jornada.getStartDate() == null) {
-            throw new IllegalStateException("La alineación se declara con las fechas de la temporada configuradas.");
+            return Optional.of("La alineación se declara con las fechas de la temporada configuradas.");
         }
         if (!windows.isLineupPeriodOpen(schedule, jornada, settings)) {
             String opensAt = windows.lineupOpensAt(jornada, settings).orElseThrow().format(OPENS_AT);
-            throw new IllegalStateException(
-                    "La alineación se puede declarar desde el cierre del mercado (" + opensAt + ").");
+            return Optional.of("La alineación se puede declarar desde el cierre del mercado (" + opensAt + ").");
         }
+        return Optional.empty();
     }
 
     @Override
