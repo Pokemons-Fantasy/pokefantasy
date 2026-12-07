@@ -54,6 +54,18 @@ public class RoundRobinScheduler {
         return all;
     }
 
+    /** Solo la primera vuelta y sin fechas (liga express: las jornadas solo agrupan partidos). */
+    public static List<Jornada> generateSingleLeg(List<String> players) {
+        if (players == null || players.isEmpty()) {
+            return List.of();
+        }
+        List<String> list = new ArrayList<>(players);
+        if (list.size() % 2 != 0) {
+            list.add(BYE);
+        }
+        return generateLeg(list, list.size(), list.size() - 1, 1, null);
+    }
+
     private static List<Jornada> generateLeg(List<String> original, int n, int rounds,
                                               int startRound, LocalDate firstDate) {
         List<String> list = new ArrayList<>(original);

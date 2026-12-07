@@ -29,10 +29,15 @@ public class DraftPick {
      * todos sus resultados. null = libre.
      */
     private Integer lockedThroughJornada;
+    /**
+     * Liga express: bloqueado mientras su dueño tenga menos partidos con resultado que este número (entró con N
+     * jugados: N + 1, hasta su próximo partido). null = sin bloqueo express.
+     */
+    private Integer lockedUntilMatchesPlayed;
 
     /** Constructor de compatibilidad: todos los usos anteriores al presupuesto del draft (sin precio). */
     public DraftPick(String username, String pokemonName, Integer pokemonId, int round, Instant pickedAt,
                      Integer customStealPrice, Instant lockedUntil) {
-        this(username, pokemonName, pokemonId, round, pickedAt, customStealPrice, lockedUntil, null, null);
+        this(username, pokemonName, pokemonId, round, pickedAt, customStealPrice, lockedUntil, null, null, null);
     }
 }
