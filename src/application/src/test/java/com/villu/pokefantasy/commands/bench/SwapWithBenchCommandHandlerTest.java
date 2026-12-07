@@ -64,7 +64,7 @@ class SwapWithBenchCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new SwapWithBenchCommandHandler(
                 draftRepository, closedListRepository, leagueRepository,
-                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService), activityEventRepository,
+                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService)), activityEventRepository,
                 new TierPricingService());
         // Default: schedule present con la ventana de swap abierta → la comprobación de
         // tiempo pasa y cada test se centra en sus validaciones de negocio.

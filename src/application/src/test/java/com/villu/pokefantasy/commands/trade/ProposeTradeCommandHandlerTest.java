@@ -56,7 +56,7 @@ class ProposeTradeCommandHandlerTest {
                 tradeRepository, draftRepository, leagueRepository, scheduleRepository,
                 userRepository, pushNotificationPort,
                 new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository,
-                        new com.villu.pokefantasy.commands.schedule.JornadaWindowService()));
+                        com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new com.villu.pokefantasy.commands.schedule.JornadaWindowService())));
     }
 
     @Test

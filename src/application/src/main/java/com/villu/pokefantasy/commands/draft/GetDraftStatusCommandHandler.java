@@ -9,6 +9,7 @@ import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
 import com.villu.pokefantasy.repository.entity.DraftEntity;
 import com.villu.pokefantasy.repository.entity.DraftPick;
+import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
 import com.villu.pokefantasy.response.DraftPickResponse;
 import com.villu.pokefantasy.response.DraftStatusResponse;
@@ -73,6 +74,8 @@ public class GetDraftStatusCommandHandler implements CommandHandler<GetDraftStat
         ScheduleEntity schedule = draft.getStatus() == DraftStatus.COMPLETED
                 ? scheduleRepository.findByLeagueId(draft.getLeagueId()).orElse(null)
                 : null;
+        // La liga decide las reglas de bloqueo de su formato
+        LeagueEntity league = schedule != null ? leagueRepository.findById(draft.getLeagueId()).orElse(null) : null;
 
         return DraftStatusResponse.builder()
                 .id(draft.getId())
@@ -80,8 +83,8 @@ public class GetDraftStatusCommandHandler implements CommandHandler<GetDraftStat
                 .turnOrder(draft.getTurnOrder())
                 .currentTurn(currentTurn)
                 .currentRound(draft.getCurrentRound())
-                .picks(mapPicks(draft.getPicks(), schedule))
-                .draftHistory(mapPicks(draft.getDraftHistory(), null))
+                .picks(mapPicks(draft.getPicks(), league, schedule))
+                .draftHistory(mapPicks(draft.getDraftHistory(), league, null))
                 .turnDeadline(turnDeadline)
                 .config(draft.getConfig())
                 .budgets(budgets(draft))
@@ -89,7 +92,7 @@ public class GetDraftStatusCommandHandler implements CommandHandler<GetDraftStat
     }
 
     /** {@code schedule} null (draft sin completar o historial del draft): nada sale bloqueado. */
-    private List<DraftPickResponse> mapPicks(List<DraftPick> picks, ScheduleEntity schedule) {
+    private List<DraftPickResponse> mapPicks(List<DraftPick> picks, LeagueEntity league, ScheduleEntity schedule) {
         return picks == null ? Collections.emptyList() : picks.stream()
                 .map(pick -> DraftPickResponse.builder()
                         .username(pick.getUsername())
@@ -99,7 +102,7 @@ public class GetDraftStatusCommandHandler implements CommandHandler<GetDraftStat
                         .pickedAt(pick.getPickedAt())
                         .customStealPrice(pick.getCustomStealPrice())
                         .lockedThroughJornada(pick.getLockedThroughJornada())
-                        .locked(schedule != null && teamTransferService.isLocked(pick, schedule))
+                        .locked(teamTransferService.isLocked(pick, league, schedule))
                         .price(pick.getPrice())
                         .build())
                 .toList();

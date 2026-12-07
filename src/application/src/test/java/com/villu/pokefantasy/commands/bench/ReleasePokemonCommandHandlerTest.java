@@ -60,7 +60,7 @@ class ReleasePokemonCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new ReleasePokemonCommandHandler(
                 draftRepository, closedListRepository, leagueRepository,
-                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService), activityEventRepository,
+                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService)), activityEventRepository,
                 new TierPricingService());
 
         lenient().when(scheduleRepository.findByLeagueId(LEAGUE_ID))

@@ -72,7 +72,7 @@ public class StealPokemonCommandHandler implements CommandHandler<StealPokemonCo
 
         String victim = targetPick.getUsername();
 
-        teamTransferService.requireUnlocked(targetPick, market.schedule());
+        teamTransferService.requireUnlocked(targetPick, market.league(), market.schedule());
 
         int stealPrice = stealClauseService.currentClause(league, targetPick);
 
@@ -83,7 +83,7 @@ public class StealPokemonCommandHandler implements CommandHandler<StealPokemonCo
         victimMember.setCoinBalance(victimMember.getCoinBalance() + stealPrice);
         leagueRepository.save(league);
 
-        teamTransferService.transfer(targetPick, stealer, teamTransferService.currentJornada(market.schedule()), Instant.now());
+        teamTransferService.transfer(market, targetPick, stealer, Instant.now());
         draftRepository.save(draft);
 
         activityEventRepository.save(ActivityEventEntity.builder()

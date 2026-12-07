@@ -81,8 +81,8 @@ public class ProposeTradeCommandHandler implements CommandHandler<ProposeTradeCo
 
         // Proponer no exige ventana, pero sí que ninguno de los dos siga bloqueado (sin calendario: nada lo está)
         ScheduleEntity schedule = scheduleRepository.findByLeagueId(leagueId).orElse(null);
-        teamTransferService.requireUnlocked(proposerPick, schedule);
-        teamTransferService.requireUnlocked(responderPick, schedule);
+        teamTransferService.requireUnlocked(proposerPick, league, schedule);
+        teamTransferService.requireUnlocked(responderPick, league, schedule);
 
         if (proposerMember.getCoinBalance() < coinsOffered) {
             throw new IllegalStateException("No tienes suficientes monedas para esta oferta. Necesitas "

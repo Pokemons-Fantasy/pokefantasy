@@ -78,7 +78,7 @@ public class BuyFromBenchCommandHandler implements CommandHandler<BuyFromBenchCo
         teamTransferService.charge(buyerMember, price);
         leagueRepository.save(league);
 
-        teamTransferService.addFromBench(draft, username, benchEntry, teamTransferService.currentJornada(market.schedule()), Instant.now());
+        teamTransferService.addFromBench(market, username, benchEntry, Instant.now());
         draftRepository.save(draft);
 
         // Log activity event
