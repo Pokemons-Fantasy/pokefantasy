@@ -36,7 +36,7 @@ class GetScheduleCommandHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new GetScheduleCommandHandler(scheduleRepository, leagueRepository, jornadaWindowService, leagueMembershipGuard);
+        handler = new GetScheduleCommandHandler(scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService), leagueMembershipGuard);
     }
 
     @Test

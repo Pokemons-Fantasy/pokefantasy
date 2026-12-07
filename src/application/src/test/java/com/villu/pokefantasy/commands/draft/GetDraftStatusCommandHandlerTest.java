@@ -41,7 +41,7 @@ class GetDraftStatusCommandHandlerTest {
         handler = new GetDraftStatusCommandHandler(draftRepository, leagueRepository, leagueMembershipGuard,
                 new DraftTurnService(), scheduleRepository,
                 new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository,
-                        new com.villu.pokefantasy.commands.schedule.JornadaWindowService()));
+                        com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new com.villu.pokefantasy.commands.schedule.JornadaWindowService())));
     }
 
     @Test

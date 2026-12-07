@@ -62,7 +62,7 @@ class RespondToTradeCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new RespondToTradeCommandHandler(
                 tradeRepository, draftRepository, leagueRepository,
-                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService),
+                new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService)),
                 activityEventRepository);
     }
 

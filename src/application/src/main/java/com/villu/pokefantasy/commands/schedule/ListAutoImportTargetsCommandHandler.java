@@ -1,14 +1,13 @@
 package com.villu.pokefantasy.commands.schedule;
 
 import com.villu.pokefantasy.commands.schedule.replay.AutoImportTarget;
-import com.villu.pokefantasy.dto.MatchStatus;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
 import com.villu.pokefantasy.mediator.CommandHandler;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
 import com.villu.pokefantasy.repository.UserRepository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
-import com.villu.pokefantasy.repository.entity.ScheduleEntity.Jornada;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 import com.villu.pokefantasy.repository.entity.UserEntity;
 import org.springframework.stereotype.Service;
@@ -29,14 +28,14 @@ public class ListAutoImportTargetsCommandHandler implements CommandHandler<ListA
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
     private final UserRepository userRepository;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
 
     public ListAutoImportTargetsCommandHandler(ScheduleRepository scheduleRepository, LeagueRepository leagueRepository,
-                                               UserRepository userRepository, JornadaWindowService jornadaWindowService) {
+                                               UserRepository userRepository, LeagueFormatRulesResolver rulesResolver) {
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
         this.userRepository = userRepository;
-        this.jornadaWindowService = jornadaWindowService;
+        this.rulesResolver = rulesResolver;
     }
 
     @Override
@@ -44,13 +43,13 @@ public class ListAutoImportTargetsCommandHandler implements CommandHandler<ListA
         List<AutoImportTarget> targets = new ArrayList<>();
         for (ScheduleEntity schedule : scheduleRepository.findAll()) {
             LeagueEntity league = leagueRepository.findById(schedule.getLeagueId()).orElse(null);
-            Jornada jornada = jornadaWindowService.getActiveJornada(schedule).orElse(null);
-            // Sin fecha no hay semana que acote los replays (un amistoso antiguo valdría): esas, solo a mano.
-            if (league == null || jornada == null
-                    || !jornadaWindowService.isLineupPeriodOpen(schedule, jornada, league.getSettings())) {
+            if (league == null) {
                 continue;
             }
-            List<Match> pending = jornada.getMatches().stream().filter(m -> m.getStatus() != MatchStatus.COMPLETED).toList();
+            List<Match> pending = rulesResolver.forLeague(league).autoImportCandidates(schedule, league.getSettings());
+            if (pending.isEmpty()) {
+                continue;
+            }
             // findByUsernames solo trae nombre, avatar y showdownName (se fija junto a showdownId al vincular).
             Set<String> linked = userRepository.findByUsernames(pending.stream()
                             .flatMap(m -> Stream.of(m.getPlayer1(), m.getPlayer2())).collect(Collectors.toSet()))

@@ -93,13 +93,14 @@ api-rest ─► application ─► domain ◄─ infrastructure ─► MongoDB A
 | Responsabilidad | Dueño |
 |---|---|
 | Transacción, reintentos y métricas de cada comando | `SpringMediator` (+ `TransactionPort`, `CommandMetricsPort`) |
-| Movimientos de equipo (robo, trade, swap, compra, liberar): mercado abierto, bloqueo hasta fin de jornada, cobro, banca | `TeamTransferService` + `TeamOperation` |
-| Ventanas de robo / swap (hora de Madrid) | `JornadaWindowService` |
+| Reglas que dependen del formato de liga (mercado abierto, bloqueos, alineación, candidatos y ventana de replays, aplazable, temporada empezada, calendario) | `LeagueFormatRules` vía `LeagueFormatRulesResolver` (`StandardRules`; ADR-022) |
+| Movimientos de equipo (robo, trade, swap, compra, liberar): mercado abierto y bloqueo (según `LeagueFormatRules`), cobro, banca | `TeamTransferService` + `TeamOperation` |
+| Ventanas de robo / swap del formato normal (hora de Madrid) | `JornadaWindowService` (lo usan `StandardRules` y lo propio del formato normal: aplazar, recordatorios) |
 | Registrar / corregir / deshacer resultados, monedas por partido y sus eventos | `MatchResultService` |
 | Precio de un tier | `TierPricingService` |
 | Cláusula de robo (valor actual, coste de subirla: cada moneda suma ×2) | `StealClauseService` |
 | Reparto de tiers del pool | `TierAssignmentService` |
-| Calendario round-robin | `RoundRobinScheduler` |
+| Calendario round-robin (lo genera `StandardRules`) | `RoundRobinScheduler` |
 | Turnos vencidos del draft (cliente y job) | `DraftTurnTimeoutService` |
 | Turnos y presupuesto del draft (precio, restante, quién puede elegir, avance lineal/snake) | `DraftTurnService` |
 | Preparación del draft (admin + draft en `PENDING`) / orden de turnos válido | `DraftSetupGuard` / `TurnOrderPolicy` |
@@ -131,8 +132,9 @@ Parecen raras o mejorables pero son a propósito. Antes de cambiarlas, leer la n
 - **SSE por Redis Pub/Sub** y emitido desde `api-rest` tras el commit, no desde los handlers (ADR-008).
 - **JWT de 15 min + refresh en Redis**, renovación transparente en el filtro; fail-closed si Redis cae (ADR-009).
 - **La autenticación se guarda en la petición** (`SecurityContextRepository` = `RequestAttributeSecurityContextRepository`, sin sesión): Spring Security autoriza cada dispatch y el ASYNC que cierra un SSE no pasa por `JwtAuthFilter` (ADR-011).
-- **Ventanas evaluadas en `Europe/Madrid`** aunque Render corra en UTC (ADR-003).
-- **Bloqueo hasta fin de jornada** (`lockedThroughJornada`): lo que entra en un equipo queda bloqueado hasta que la jornada activa tenga todos sus resultados; `locked` lo calcula el back (ADR-020, sustituye a ADR-004).
+- **Ventanas evaluadas en `Europe/Madrid`** aunque Render corra en UTC (ADR-003), a través de `StandardRules` (ADR-022).
+- **Bloqueo hasta fin de jornada** (`lockedThroughJornada`): lo que entra en un equipo queda bloqueado hasta que la jornada activa tenga todos sus resultados; `locked` lo calcula el back (ADR-020, sustituye a ADR-004). Es la regla de `StandardRules` (ADR-022).
+- **Las reglas que dependen del formato de liga se piden a `LeagueFormatRulesResolver.forLeague(league)`**, no a `JornadaWindowService`. Solo lo usan directamente `StandardRules` y lo exclusivo del formato normal: aplazar (`ShiftScheduleCommandHandler`), recordatorios (`WindowReminderService`) y la migración `JornadaLockMigration` (ADR-022).
 - **Tipos del front generados desde OpenAPI**: cambiar un DTO obliga a regenerarlos en el front (ADR-010).
 - Deshacer un resultado devuelve **las monedas que se dieron**, aunque el saldo quede negativo.
 
@@ -165,7 +167,7 @@ Flujos completos (robo, pick del draft, resultado): `vault/20 Arquitectura/Flujo
 ### 6. Qué no se puede romper nunca
 
 - **Secretos fuera del repo** (`JWT_SECRET`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `google-services.json`, `.env.local`); errores 500 sin detalles internos.
-- **Una sola fuente de verdad**: equipos en `draft.picks`, ventanas en `JornadaWindowService`, resultados y sus monedas en `MatchResultService`.
+- **Una sola fuente de verdad**: equipos en `draft.picks`, reglas por formato de liga en `LeagueFormatRules` (ventanas del formato normal en `JornadaWindowService`), resultados y sus monedas en `MatchResultService`.
 - **Todo cambio de estado es un comando**: pasa por el mediator, en transacción, y es seguro ante reintentos (relee lo que valida).
 - **Nunca pisar datos ajenos**: `@Version` en las entidades principales; nada de `save()` con datos leídos antes de la transacción.
 - **Compatibilidad**: campos nuevos opcionales; el front viejo sigue funcionando con el back nuevo y viceversa.

@@ -52,7 +52,7 @@ class UpdateLeagueSettingsCommandHandlerTest {
     void setUp() {
         handler = new UpdateLeagueSettingsCommandHandler(
                 leagueRepository, draftRepository, leagueAdminGuard, scheduleRepository, tierAssignmentService,
-                new com.villu.pokefantasy.commands.schedule.JornadaWindowService());
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new com.villu.pokefantasy.commands.schedule.JornadaWindowService()));
     }
 
     private LeagueEntity leagueWithAdmin(String adminName) {

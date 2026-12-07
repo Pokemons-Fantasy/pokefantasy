@@ -70,7 +70,7 @@ class StealPokemonCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new StealPokemonCommandHandler(
                 draftRepository, leagueRepository,
-                userRepository, new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService),
+                userRepository, new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService)),
                 activityEventRepository, pushNotificationPort,
                 new LeagueMemberService(), new StealClauseService(closedListRepository, new TierPricingService()));
 

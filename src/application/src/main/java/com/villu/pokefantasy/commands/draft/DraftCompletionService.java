@@ -1,8 +1,8 @@
 package com.villu.pokefantasy.commands.draft;
 
-import com.villu.pokefantasy.commands.schedule.RoundRobinScheduler;
 import com.villu.pokefantasy.dto.ActivityEventType;
 import com.villu.pokefantasy.dto.LeagueSettings;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
 import com.villu.pokefantasy.repository.ActivityEventRepository;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
@@ -14,12 +14,11 @@ import com.villu.pokefantasy.repository.entity.ScheduleEntity;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.LocalDate;
 
 /**
  * Lo que pasa cuando un draft queda COMPLETED (por el último pick posible o porque al expulsar al jugador en
  * turno ya nadie puede elegir): ajustes por defecto si faltan, sobrante del presupuesto al saldo de cada
- * jugador y calendario round-robin (primera + segunda vuelta).
+ * jugador y calendario según el formato de la liga ({@code LeagueFormatRules#generateSchedule}).
  */
 @Service
 public class DraftCompletionService {
@@ -28,15 +27,18 @@ public class DraftCompletionService {
     private final ScheduleRepository scheduleRepository;
     private final ActivityEventRepository activityEventRepository;
     private final DraftTurnService draftTurnService;
+    private final LeagueFormatRulesResolver rulesResolver;
 
     public DraftCompletionService(LeagueRepository leagueRepository,
                                   ScheduleRepository scheduleRepository,
                                   ActivityEventRepository activityEventRepository,
-                                  DraftTurnService draftTurnService) {
+                                  DraftTurnService draftTurnService,
+                                  LeagueFormatRulesResolver rulesResolver) {
         this.leagueRepository = leagueRepository;
         this.scheduleRepository = scheduleRepository;
         this.activityEventRepository = activityEventRepository;
         this.draftTurnService = draftTurnService;
+        this.rulesResolver = rulesResolver;
     }
 
     public void complete(String leagueId, LeagueEntity league, DraftEntity draft) {
@@ -47,17 +49,10 @@ public class DraftCompletionService {
         }
         ScheduleEntity schedule = new ScheduleEntity();
         schedule.setLeagueId(leagueId);
-        schedule.setJornadas(RoundRobinScheduler.generate(draft.getTurnOrder(), seasonStart(league)));
+        // Lo genera el formato de la liga (en el normal, con fechas si el admin ya configuró la de inicio)
+        schedule.setJornadas(rulesResolver.forLeague(league)
+                .generateSchedule(draft.getTurnOrder(), league != null ? league.getSettings() : null));
         scheduleRepository.save(schedule);
-    }
-
-    /**
-     * Fecha de la jornada 1 si el admin ya la configuró. Sin ella las jornadas quedan sin fecha y sus ventanas
-     * no tienen hora de cierre.
-     */
-    private static LocalDate seasonStart(LeagueEntity league) {
-        String date = league != null && league.getSettings() != null ? league.getSettings().getSeasonStartDate() : null;
-        return date != null ? LocalDate.parse(date) : null;
     }
 
     private boolean initLeagueSettingsIfNeeded(LeagueEntity league) {

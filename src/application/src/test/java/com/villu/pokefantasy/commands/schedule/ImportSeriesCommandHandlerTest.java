@@ -84,7 +84,7 @@ class ImportSeriesCommandHandlerTest {
 
         MatchResultService results = new MatchResultService(leagueRepository, draftRepository, activityEventRepository);
         handler = new ImportSeriesCommandHandler(scheduleRepository, leagueMembershipGuard,
-                new ReplayImportService(userRepository, results, new JornadaWindowService()), results,
+                new ReplayImportService(userRepository, results, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService())), results,
                 jornadaCompletionNotifier);
     }
 
