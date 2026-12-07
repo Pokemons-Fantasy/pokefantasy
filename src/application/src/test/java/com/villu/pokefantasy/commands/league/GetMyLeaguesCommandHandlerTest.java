@@ -61,6 +61,22 @@ class GetMyLeaguesCommandHandlerTest {
         assertThat(result.get(0).getMemberCount()).isEqualTo(2);
         assertThat(result.get(0).getStatus()).isEqualTo(LeagueStatus.ACTIVE);
         assertThat(result.get(0).getDraftStatus()).isEqualTo(DraftStatus.COMPLETED);
+        assertThat(result.get(0).getFormat()).isEqualTo(com.villu.pokefantasy.dto.LeagueFormat.STANDARD);
+        assertThat(result.get(0).getExpressWeekend()).isNull();
+    }
+
+    @Test
+    void handle_ligaExpress_formatoYFinde() {
+        LeagueEntity league = new LeagueEntity();
+        league.setId("l1");
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        when(leagueRepository.findByMemberUsername("ash")).thenReturn(List.of(league));
+
+        LeagueResponse result = handler.handle(new GetMyLeaguesCommand("ash")).getFirst();
+
+        assertThat(result.getFormat()).isEqualTo(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        assertThat(result.getExpressWeekend()).isEqualTo("2026-12-12");
     }
 
     @Test

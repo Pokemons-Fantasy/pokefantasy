@@ -61,6 +61,9 @@ public class ShiftScheduleCommandHandler implements CommandHandler<ShiftSchedule
     @Override
     public Void handle(ShiftScheduleCommand command) {
         LeagueEntity league = leagueAdminGuard.requireLeagueAdmin(command.leagueId(), command.requestingUsername());
+        if (league.isExpress()) {
+            throw new IllegalStateException("En una liga express el torneo se mueve desde el formato de la liga.");
+        }
         Integer weeks = command.weeks();
         if (command.fromRound() == null || weeks == null || weeks == 0 || Math.abs(weeks) > MAX_WEEKS) {
             throw new IllegalArgumentException("Indica entre 1 y " + MAX_WEEKS + " semanas (en negativo para adelantar).");

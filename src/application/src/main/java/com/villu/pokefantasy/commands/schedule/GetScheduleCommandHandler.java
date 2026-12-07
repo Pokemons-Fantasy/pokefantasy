@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.schedule;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.league.LeagueMembershipGuard;
@@ -16,6 +17,7 @@ import com.villu.pokefantasy.repository.entity.ScheduleEntity.MatchLineup;
 import com.villu.pokefantasy.response.ScheduleResponse;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -49,7 +51,12 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
         }
         LeagueEntity league = leagueRepository.findById(command.leagueId()).orElse(null);
         LeagueSettings settings = league != null ? league.getSettings() : null;
-        return toResponse(maybeSchedule.get(), rulesResolver.forLeague(league), settings, command.requestingUsername());
+        ScheduleResponse response = toResponse(maybeSchedule.get(), rulesResolver.forLeague(league), settings,
+                command.requestingUsername());
+        boolean express = league != null && league.isExpress();
+        response.setFormat(express ? LeagueFormat.EXPRESS : LeagueFormat.STANDARD);
+        response.setExpressWeekend(express ? league.getExpressWeekend() : null);
+        return response;
     }
 
     private ScheduleResponse toResponse(ScheduleEntity entity, LeagueFormatRules rules, LeagueSettings settings,
@@ -72,7 +79,7 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
                                     .shiftable(rules.isShiftable(entity, j))
                                     .matches(j.getMatches() == null ? List.of() :
                                             j.getMatches().stream()
-                                                    .map(m -> toMatch(m, viewer, periodOpen, periodPending))
+                                                    .map(m -> toMatch(m, viewer, periodOpen, periodPending, rules))
                                                     .collect(Collectors.toList()))
                                     .build();
                         })
@@ -92,7 +99,7 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
      * admitirá cuando cierre su mercado.
      */
     private static ScheduleResponse.MatchResponse toMatch(Match m, String viewer, boolean periodOpen,
-                                                          boolean periodPending) {
+                                                          boolean periodPending, LeagueFormatRules rules) {
         boolean revealed = m.lineupsRevealed();
         boolean player = viewer.equals(m.getPlayer1()) || viewer.equals(m.getPlayer2());
         boolean declarable = player && !revealed && m.getStatus() == MatchStatus.PENDING;
@@ -112,6 +119,7 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
                 .lineupPending(declarable && periodPending)
                 .replayIds(m.getReplayIds())
                 .importWarnings(m.getImportWarnings())
+                .protectedUntil(rules.protectedUntil(m).map(Instant::toString).orElse(null))
                 .build();
     }
 

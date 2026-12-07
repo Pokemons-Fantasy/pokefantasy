@@ -6,6 +6,7 @@ import com.villu.pokefantasy.commands.invite.InviteFacade;
 import com.villu.pokefantasy.commands.invite.RedeemInviteResponse;
 import com.villu.pokefantasy.commands.league.LeagueFacade;
 import com.villu.pokefantasy.dto.BattleGameType;
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.TeamSheet;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
 import org.junit.jupiter.api.Test;
@@ -37,11 +38,30 @@ class LeagueControllersTest extends ControllerTestSupport {
 
     @Test
     void createLeague_returns201WithId() throws Exception {
-        when(leagueFacade.createLeague("Kanto", ME)).thenReturn("l1");
+        when(leagueFacade.createLeague("Kanto", ME, null, null)).thenReturn("l1");
 
         mvc.perform(post("/v1/leagues").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Kanto\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(content().string("l1"));
+    }
+
+    @Test
+    void createLeague_pasaFormatoYFinde() throws Exception {
+        when(leagueFacade.createLeague("Kanto", ME, LeagueFormat.EXPRESS, "2026-12-12")).thenReturn("l1");
+
+        mvc.perform(post("/v1/leagues").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Kanto\",\"format\":\"EXPRESS\",\"expressWeekend\":\"2026-12-12\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(content().string("l1"));
+    }
+
+    @Test
+    void updateFormat_returns204() throws Exception {
+        mvc.perform(put("/v1/leagues/l1/format").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"format\":\"EXPRESS\",\"expressWeekend\":\"2026-12-12\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(leagueFacade).updateFormat("l1", LeagueFormat.EXPRESS, "2026-12-12", ME);
     }
 
     @Test

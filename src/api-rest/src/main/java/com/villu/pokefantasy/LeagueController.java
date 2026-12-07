@@ -4,6 +4,7 @@ import com.villu.pokefantasy.commands.league.LeagueFacade;
 import com.villu.pokefantasy.request.league.AddMemberRequest;
 import com.villu.pokefantasy.request.league.CreateLeagueRequest;
 import com.villu.pokefantasy.request.league.SetLeagueMvpRequest;
+import com.villu.pokefantasy.request.league.UpdateLeagueFormatRequest;
 import com.villu.pokefantasy.request.league.UpdateLeagueSettingsRequest;
 import com.villu.pokefantasy.response.CoinBalanceResponse;
 import com.villu.pokefantasy.response.LeagueDetailResponse;
@@ -30,7 +31,8 @@ public class LeagueController {
     @PostMapping
     public ResponseEntity<String> createLeague(@AuthenticationPrincipal UserDetails userDetails,
                                                @RequestBody CreateLeagueRequest request) throws Exception {
-        String leagueId = leagueFacade.createLeague(request.getName(), userDetails.getUsername());
+        String leagueId = leagueFacade.createLeague(request.getName(), userDetails.getUsername(),
+                request.getFormat(), request.getExpressWeekend());
         return ResponseEntity.status(HttpStatus.CREATED).body(leagueId);
     }
 
@@ -66,6 +68,14 @@ public class LeagueController {
                                                @PathVariable String username,
                                                @AuthenticationPrincipal UserDetails userDetails) throws Exception {
         leagueFacade.promoteToAdmin(leagueId, username, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{leagueId}/format")
+    public ResponseEntity<Void> updateFormat(@PathVariable String leagueId,
+                                             @AuthenticationPrincipal UserDetails userDetails,
+                                             @RequestBody UpdateLeagueFormatRequest request) throws Exception {
+        leagueFacade.updateFormat(leagueId, request.getFormat(), request.getExpressWeekend(), userDetails.getUsername());
         return ResponseEntity.noContent().build();
     }
 

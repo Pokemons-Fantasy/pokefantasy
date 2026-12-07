@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.league;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.BattleGameType;
 import com.villu.pokefantasy.dto.TeamSheet;
 import com.villu.pokefantasy.mediator.Mediator;
@@ -31,13 +32,15 @@ class LeagueFacadeTest {
     void createLeague_sendsCreateLeagueCommand() throws Exception {
         when(mediator.send(any(CreateLeagueCommand.class))).thenReturn("league-id");
 
-        String id = facade.createLeague("Kanto", "ash");
+        String id = facade.createLeague("Kanto", "ash", LeagueFormat.EXPRESS, "2026-12-12");
 
         assertThat(id).isEqualTo("league-id");
         ArgumentCaptor<CreateLeagueCommand> captor = ArgumentCaptor.forClass(CreateLeagueCommand.class);
         verify(mediator).send(captor.capture());
         assertThat(captor.getValue().name()).isEqualTo("Kanto");
         assertThat(captor.getValue().creatorUsername()).isEqualTo("ash");
+        assertThat(captor.getValue().format()).isEqualTo(LeagueFormat.EXPRESS);
+        assertThat(captor.getValue().expressWeekend()).isEqualTo("2026-12-12");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.villu.pokefantasy.commands.league;
 
 import com.villu.pokefantasy.dto.BattleGameType;
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.TeamSheet;
 import com.villu.pokefantasy.mediator.Mediator;
 import com.villu.pokefantasy.response.LeagueDetailResponse;
@@ -19,8 +20,14 @@ public class LeagueFacade {
         this.mediator = mediator;
     }
 
-    public String createLeague(String name, String creatorUsername) throws Exception {
-        return mediator.send(new CreateLeagueCommand(name, creatorUsername));
+    public String createLeague(String name, String creatorUsername, LeagueFormat format, String expressWeekend)
+            throws Exception {
+        return mediator.send(new CreateLeagueCommand(name, creatorUsername, format, expressWeekend));
+    }
+
+    public void updateFormat(String leagueId, LeagueFormat format, String expressWeekend, String requestingUsername)
+            throws Exception {
+        mediator.send(new UpdateLeagueFormatCommand(leagueId, format, expressWeekend, requestingUsername));
     }
 
     public void addMember(String leagueId, String targetUsername, String requestingUsername) throws Exception {
