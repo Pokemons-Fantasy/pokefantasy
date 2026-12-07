@@ -1,7 +1,7 @@
 package com.villu.pokefantasy.commands.league;
 
 import com.villu.pokefantasy.commands.closedlist.TierAssignmentService;
-import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
 import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.league.LeagueAdminGuard;
@@ -28,15 +28,15 @@ public class UpdateLeagueSettingsCommandHandler
     private final LeagueAdminGuard leagueAdminGuard;
     private final ScheduleRepository scheduleRepository;
     private final TierAssignmentService tierAssignmentService;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
 
     public UpdateLeagueSettingsCommandHandler(LeagueRepository leagueRepository,
                                               DraftRepository draftRepository,
                                               LeagueAdminGuard leagueAdminGuard,
                                               ScheduleRepository scheduleRepository,
                                               TierAssignmentService tierAssignmentService,
-                                              JornadaWindowService jornadaWindowService) {
-        this.jornadaWindowService = jornadaWindowService;
+                                              LeagueFormatRulesResolver rulesResolver) {
+        this.rulesResolver = rulesResolver;
         this.leagueRepository = leagueRepository;
         this.draftRepository = draftRepository;
         this.leagueAdminGuard = leagueAdminGuard;
@@ -101,7 +101,7 @@ public class UpdateLeagueSettingsCommandHandler
                 previous != null ? previous.getSeasonStartDate() : null);
         Optional<ScheduleEntity> schedule = dateChanged
                 ? scheduleRepository.findByLeagueId(command.leagueId()) : Optional.empty();
-        if (schedule.map(s -> jornadaWindowService.hasSeasonStarted(s, previous)).orElse(false)) {
+        if (schedule.map(s -> rulesResolver.forLeague(league).hasSeasonStarted(s, previous)).orElse(false)) {
             throw new IllegalStateException(
                     "La temporada ya ha empezado: para mover jornadas usa «Aplazar» en el calendario.");
         }

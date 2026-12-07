@@ -49,7 +49,7 @@ class ListAutoImportTargetsCommandHandlerTest {
     private ListAutoImportTargetsCommandHandler handlerAt(LocalDateTime now) {
         Clock clock = Clock.fixed(now.atZone(JornadaWindowService.LEAGUE_ZONE).toInstant(), JornadaWindowService.LEAGUE_ZONE);
         return new ListAutoImportTargetsCommandHandler(scheduleRepository, leagueRepository, userRepository,
-                new JornadaWindowService(clock));
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService(clock)));
     }
 
     @BeforeEach

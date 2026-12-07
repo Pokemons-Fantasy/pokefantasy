@@ -1,11 +1,11 @@
 package com.villu.pokefantasy.commands.schedule;
 
 import com.villu.pokefantasy.dto.LeagueSettings;
-import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.dto.PushMessage;
 import com.villu.pokefantasy.dto.TeamSheet;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
 import com.villu.pokefantasy.league.LeagueMembershipGuard;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
 import com.villu.pokefantasy.mediator.CommandHandler;
 import com.villu.pokefantasy.repository.DraftRepository;
 import com.villu.pokefantasy.repository.LeagueRepository;
@@ -22,7 +22,6 @@ import com.villu.pokefantasy.repository.entity.UserEntity;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,19 +40,18 @@ public class DeclareLineupCommandHandler implements CommandHandler<DeclareLineup
 
     static final int MAX_LINEUP = 6;
     static final int MAX_PASTE_URL = 200;
-    private static final DateTimeFormatter OPENS_AT = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
     private final DraftRepository draftRepository;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
     private final MatchResultService matchResultService;
     private final UserRepository userRepository;
     private final PushNotificationPort pushNotificationPort;
     private final LeagueMembershipGuard leagueMembershipGuard;
 
     public DeclareLineupCommandHandler(ScheduleRepository scheduleRepository, LeagueRepository leagueRepository,
-                                       DraftRepository draftRepository, JornadaWindowService jornadaWindowService,
+                                       DraftRepository draftRepository, LeagueFormatRulesResolver rulesResolver,
                                        MatchResultService matchResultService, UserRepository userRepository,
                                        PushNotificationPort pushNotificationPort,
                                        LeagueMembershipGuard leagueMembershipGuard) {
@@ -61,7 +59,7 @@ public class DeclareLineupCommandHandler implements CommandHandler<DeclareLineup
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
         this.draftRepository = draftRepository;
-        this.jornadaWindowService = jornadaWindowService;
+        this.rulesResolver = rulesResolver;
         this.matchResultService = matchResultService;
         this.userRepository = userRepository;
         this.pushNotificationPort = pushNotificationPort;
@@ -79,27 +77,12 @@ public class DeclareLineupCommandHandler implements CommandHandler<DeclareLineup
         if (!isPlayer1 && !command.username().equals(match.getPlayer2())) {
             throw new ForbiddenOperationException("No juegas este partido.");
         }
-        // null en ligas antiguas sin ajustes: valores por defecto, como el resto de JornadaWindowService.
-        LeagueSettings settings = leagueRepository.findById(command.leagueId())
-                .map(LeagueEntity::getSettings)
-                .orElse(null);
+        // Ajustes null en ligas antiguas: valores por defecto.
+        LeagueEntity league = leagueRepository.findById(command.leagueId()).orElse(null);
+        LeagueSettings settings = league != null ? league.getSettings() : null;
 
         Jornada jornada = jornadaOf(schedule, command.matchId());
-        boolean active = jornadaWindowService.getActiveJornada(schedule)
-                .map(a -> a.getRoundNumber() == jornada.getRoundNumber())
-                .orElse(false);
-        if (match.getStatus() != MatchStatus.PENDING || !active) {
-            throw new IllegalStateException(
-                    "Solo se puede declarar la alineación de un partido pendiente de la jornada actual.");
-        }
-        if (jornada.getStartDate() == null) {
-            throw new IllegalStateException("La alineación se declara con las fechas de la temporada configuradas.");
-        }
-        if (!jornadaWindowService.isLineupPeriodOpen(schedule, jornada, settings)) {
-            String opensAt = jornadaWindowService.lineupOpensAt(jornada, settings).orElseThrow().format(OPENS_AT);
-            throw new IllegalStateException(
-                    "La alineación se puede declarar desde el cierre del mercado (" + opensAt + ").");
-        }
+        rulesResolver.forLeague(league).requireLineupOpen(schedule, jornada, match, settings);
         if (match.lineupsRevealed()) {
             throw new IllegalStateException("Las alineaciones ya están reveladas.");
         }

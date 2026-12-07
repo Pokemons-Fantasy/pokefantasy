@@ -95,7 +95,7 @@ class DeclareLineupCommandHandlerTest {
         Clock clock = Clock.fixed(now.atZone(JornadaWindowService.LEAGUE_ZONE).toInstant(),
                 JornadaWindowService.LEAGUE_ZONE);
         return new DeclareLineupCommandHandler(scheduleRepository, leagueRepository, draftRepository,
-                new JornadaWindowService(clock),
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService(clock)),
                 new MatchResultService(leagueRepository, draftRepository, activityEventRepository),
                 userRepository, pushNotificationPort, leagueMembershipGuard);
     }

@@ -81,7 +81,7 @@ class PrepareReplayImportCommandHandlerTest {
         lenient().when(leagueMembershipGuard.requireLeague("l1")).thenReturn(league);
 
         handler = new PrepareReplayImportCommandHandler(scheduleRepository, leagueMembershipGuard, new ReplayImportService(userRepository,
-                new MatchResultService(leagueRepository, draftRepository, activityEventRepository), new JornadaWindowService()));
+                new MatchResultService(leagueRepository, draftRepository, activityEventRepository), com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService())));
     }
 
     @Test
