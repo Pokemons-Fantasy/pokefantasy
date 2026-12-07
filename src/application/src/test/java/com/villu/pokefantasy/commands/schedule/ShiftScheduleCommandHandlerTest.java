@@ -87,6 +87,17 @@ class ShiftScheduleCommandHandlerTest {
         lenient().when(scheduleRepository.findByLeagueId(LEAGUE_ID)).thenAnswer(inv -> Optional.ofNullable(schedule));
     }
 
+    @Test
+    void ligaExpress_409() {
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+
+        assertThatThrownBy(() -> handler().handle(new ShiftScheduleCommand(LEAGUE_ID, 2, 1, ADMIN)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("En una liga express el torneo se mueve desde el formato de la liga.");
+        verify(scheduleRepository, never()).save(any());
+    }
+
     private ShiftScheduleCommandHandler handlerAt(LocalDateTime now) {
         Clock clock = Clock.fixed(now.atZone(JornadaWindowService.LEAGUE_ZONE).toInstant(), JornadaWindowService.LEAGUE_ZONE);
         return new ShiftScheduleCommandHandler(scheduleRepository, leagueRepository, leagueAdminGuard,

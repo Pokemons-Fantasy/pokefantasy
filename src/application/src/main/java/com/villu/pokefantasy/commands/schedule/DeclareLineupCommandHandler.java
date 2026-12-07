@@ -82,7 +82,7 @@ public class DeclareLineupCommandHandler implements CommandHandler<DeclareLineup
         LeagueSettings settings = league != null ? league.getSettings() : null;
 
         Jornada jornada = jornadaOf(schedule, command.matchId());
-        rulesResolver.forLeague(league).requireLineupOpen(schedule, jornada, match, settings);
+        rulesResolver.forLeague(league).requireLineupOpen(schedule, jornada, match, settings, command.username());
         if (match.lineupsRevealed()) {
             throw new IllegalStateException("Las alineaciones ya están reveladas.");
         }

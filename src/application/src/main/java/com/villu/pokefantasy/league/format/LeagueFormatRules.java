@@ -6,6 +6,7 @@ import com.villu.pokefantasy.repository.entity.ScheduleEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Jornada;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,10 +33,11 @@ public interface LeagueFormatRules {
     boolean isLocked(DraftPick pick, ScheduleEntity schedule);
 
     /** Mensaje del 409 de un Pokémon bloqueado. */
-    String lockedMessage(DraftPick pick);
+    String lockedMessage(DraftPick pick, ScheduleEntity schedule);
 
-    /** 409 con el mensaje que toque si {@code match} no admite declarar alineación ahora. */
-    void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings);
+    /** 409 con el mensaje que toque si {@code username} no puede declarar ahora su alineación en {@code match}. */
+    void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
+                           String username);
 
     boolean isLineupOpen(ScheduleEntity schedule, Jornada jornada, LeagueSettings settings);
 
@@ -48,6 +50,9 @@ public interface LeagueFormatRules {
     List<Match> autoImportCandidates(ScheduleEntity schedule, LeagueSettings settings);
 
     ReplayWindow replayWindow(Jornada jornada, Match match, LeagueSettings settings);
+
+    /** Hasta cuándo protege la alineación revelada de {@code match} a sus Pokémon; vacío si no protege. */
+    Optional<Instant> protectedUntil(Match match);
 
     boolean isShiftable(ScheduleEntity schedule, Jornada jornada);
 

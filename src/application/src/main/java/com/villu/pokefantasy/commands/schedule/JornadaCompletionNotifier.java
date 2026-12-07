@@ -33,6 +33,16 @@ public class JornadaCompletionNotifier {
                 || !jornada.getMatches().stream().allMatch(m -> m.getStatus() == MatchStatus.COMPLETED)) {
             return;
         }
+        if (league.isExpress()) {
+            // En el torneo express las jornadas se juegan a la vez: solo se avisa cuando está todo.
+            if (schedule.getJornadas().stream().flatMap(j -> j.getMatches().stream())
+                    .allMatch(m -> m.getStatus() == MatchStatus.COMPLETED)) {
+                pushNotificationPort.send(leaguePushTokens.ofMembers(league), PushMessage.teams(league.getId(),
+                        "Torneo terminado", league.getName() + ": ya están todos los resultados."));
+                jornada.setCompletionNotified(true);
+            }
+            return;
+        }
         boolean last = schedule.getJornadas().stream().noneMatch(j -> j.getRoundNumber() > roundNumber);
         String body = last ? "Ya están todos los resultados: fin de la temporada."
                 : "Ya están todos los resultados. Se abre el mercado de la jornada " + (roundNumber + 1) + ".";

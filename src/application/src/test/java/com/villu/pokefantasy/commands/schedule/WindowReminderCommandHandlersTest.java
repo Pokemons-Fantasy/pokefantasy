@@ -28,6 +28,7 @@ class WindowReminderCommandHandlersTest {
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private LeagueRepository leagueRepository;
     @Mock private WindowReminderService windowReminderService;
+    @Mock private ExpressReminderService expressReminderService;
 
     private ScheduleEntity dueSchedule;
     private ScheduleEntity quietSchedule;
@@ -65,7 +66,8 @@ class WindowReminderCommandHandlersTest {
         when(leagueRepository.findById("orphan")).thenReturn(Optional.empty());
 
         ListDueWindowRemindersCommandHandler handler =
-                new ListDueWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService);
+                new ListDueWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                        expressReminderService);
 
         assertThat(handler.handle(new ListDueWindowRemindersCommand())).containsExactly("l1");
         assertThat(handler.commandType()).isEqualTo(ListDueWindowRemindersCommand.class);
@@ -74,7 +76,8 @@ class WindowReminderCommandHandlersTest {
     @Test
     void send_savesScheduleOnlyWhenSomethingWasSent() {
         SendWindowRemindersCommandHandler handler =
-                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService);
+                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                        expressReminderService);
         when(scheduleRepository.findByLeagueId("l1")).thenReturn(Optional.of(dueSchedule));
         when(windowReminderService.sendDue(dueSchedule, dueLeague)).thenReturn(true);
 
@@ -86,7 +89,8 @@ class WindowReminderCommandHandlersTest {
     @Test
     void send_alreadySentByAnotherInstance_doesNotSave() {
         SendWindowRemindersCommandHandler handler =
-                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService);
+                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                        expressReminderService);
         when(scheduleRepository.findByLeagueId("l1")).thenReturn(Optional.of(dueSchedule));
         when(windowReminderService.sendDue(dueSchedule, dueLeague)).thenReturn(false);
 
@@ -97,10 +101,46 @@ class WindowReminderCommandHandlersTest {
     @Test
     void send_unknownLeagueOrSchedule_doesNothing() {
         SendWindowRemindersCommandHandler handler =
-                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService);
+                new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                        expressReminderService);
         when(scheduleRepository.findByLeagueId("zz")).thenReturn(Optional.empty());
 
         assertThat(handler.handle(new SendWindowRemindersCommand("zz"))).isFalse();
         verify(windowReminderService, never()).sendDue(any(), any());
+    }
+
+    @Test
+    void express_usaExpressReminderService() {
+        LeagueEntity express = league("x1");
+        express.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        express.setExpressWeekend("2026-12-12");
+        ScheduleEntity expressSchedule = schedule("x1");
+        when(scheduleRepository.findAll()).thenReturn(List.of(expressSchedule));
+        when(leagueRepository.findById("x1")).thenReturn(Optional.of(express));
+        when(scheduleRepository.findByLeagueId("x1")).thenReturn(Optional.of(expressSchedule));
+        when(expressReminderService.isDue(express, expressSchedule)).thenReturn(true);
+        when(expressReminderService.sendDue(express, expressSchedule)).thenReturn(true);
+
+        assertThat(new ListDueWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                expressReminderService).handle(new ListDueWindowRemindersCommand())).containsExactly("x1");
+        assertThat(new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                expressReminderService).handle(new SendWindowRemindersCommand("x1"))).isTrue();
+        verify(scheduleRepository).save(expressSchedule);
+        verify(windowReminderService, never()).due(any(), any());
+        verify(windowReminderService, never()).sendDue(any(), any());
+    }
+
+    @Test
+    void normal_usaWindowReminderService() {
+        when(scheduleRepository.findAll()).thenReturn(List.of(dueSchedule));
+        when(scheduleRepository.findByLeagueId("l1")).thenReturn(Optional.of(dueSchedule));
+        when(windowReminderService.sendDue(dueSchedule, dueLeague)).thenReturn(true);
+
+        assertThat(new ListDueWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                expressReminderService).handle(new ListDueWindowRemindersCommand())).containsExactly("l1");
+        assertThat(new SendWindowRemindersCommandHandler(scheduleRepository, leagueRepository, windowReminderService,
+                expressReminderService).handle(new SendWindowRemindersCommand("l1"))).isTrue();
+        verify(expressReminderService, never()).isDue(any(), any());
+        verify(expressReminderService, never()).sendDue(any(), any());
     }
 }

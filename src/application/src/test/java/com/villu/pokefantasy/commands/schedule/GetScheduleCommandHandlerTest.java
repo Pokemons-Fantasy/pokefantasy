@@ -116,6 +116,47 @@ class GetScheduleCommandHandlerTest {
     }
 
     @Test
+    void express_devuelveFormatoFindeYProtectedUntil() {
+        // Sábado 10:30; las dos alineaciones enviadas a las 10:00: protegidas hasta las 12:00.
+        java.time.ZoneId zone = JornadaWindowService.LEAGUE_ZONE;
+        LocalDateTime now = LocalDateTime.of(2026, 12, 12, 10, 30);
+        handler = new GetScheduleCommandHandler(scheduleRepository, leagueRepository,
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.at(jornadaWindowService,
+                        java.time.Clock.fixed(now.atZone(zone).toInstant(), zone)),
+                leagueMembershipGuard);
+        Instant revealed = now.minusMinutes(30).atZone(zone).toInstant();
+        Match match = new Match("m1", "ash", "misty", null, MatchStatus.PENDING);
+        match.setPlayer1Lineup(new MatchLineup(List.of("pikachu"), null, List.of(), revealed));
+        match.setPlayer2Lineup(new MatchLineup(List.of("starmie"), null, List.of(), revealed));
+        scheduleWith(match);
+        com.villu.pokefantasy.repository.entity.LeagueEntity league = new com.villu.pokefantasy.repository.entity.LeagueEntity();
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
+
+        ScheduleResponse response = handler.handle(new GetScheduleCommand("l1", "ash"));
+
+        assertThat(response.getFormat()).isEqualTo(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        assertThat(response.getExpressWeekend()).isEqualTo("2026-12-12");
+        assertThat(response.getJornadas().getFirst().getMatches().getFirst().getProtectedUntil())
+                .isEqualTo(revealed.plus(java.time.Duration.ofHours(2)).toString());
+    }
+
+    @Test
+    void normal_formatoStandardSinProtected() {
+        Match match = new Match("m1", "ash", "misty", null, MatchStatus.PENDING);
+        match.setPlayer1Lineup(ASH_LINEUP);
+        match.setPlayer2Lineup(MISTY_LINEUP);
+        scheduleWith(match);
+
+        ScheduleResponse response = handler.handle(new GetScheduleCommand("l1", "ash"));
+
+        assertThat(response.getFormat()).isEqualTo(com.villu.pokefantasy.dto.LeagueFormat.STANDARD);
+        assertThat(response.getExpressWeekend()).isNull();
+        assertThat(response.getJornadas().getFirst().getMatches().getFirst().getProtectedUntil()).isNull();
+    }
+
+    @Test
     void lineup_beforeReveal_onlyOwnIsVisible() {
         Match match = new Match("m1", "ash", "misty", null, MatchStatus.PENDING);
         match.setPlayer1Lineup(ASH_LINEUP);

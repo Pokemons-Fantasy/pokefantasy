@@ -72,7 +72,7 @@ public class ReplayImportService {
                 .forEach(m -> m.getReplayIds().stream().map(ReplayCandidates::baseId).forEach(used::add)));
 
         return new ReplayImportContext(match.getPlayer1(), match.getPlayer2(), id1, id2,
-                singles ? "gen9customgame" : "gen9doublescustomgame", window.fromEpoch(), used,
+                singles ? "gen9customgame" : "gen9doublescustomgame", window.fromEpoch(), window.untilEpoch(), used,
                 match.getPlayer1Lineup(), match.getPlayer2Lineup(), bestOf, window.marketClosedEpoch());
     }
 

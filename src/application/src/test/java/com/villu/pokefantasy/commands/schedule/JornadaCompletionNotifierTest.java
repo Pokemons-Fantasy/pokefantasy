@@ -110,4 +110,35 @@ class JornadaCompletionNotifierTest {
 
         verify(pushNotificationPort, never()).send(any(), any());
     }
+    private void express() {
+        league.setName("Kanto");
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+    }
+
+    @Test
+    void express_jornadaCompletaConTorneoPendiente_noAvisa() {
+        express();
+
+        notifier.notifyIfCompleted(league, schedule, 3);
+
+        verify(pushNotificationPort, never()).send(any(), any());
+        assertThat(third.getCompletionNotified()).isNull();
+    }
+
+    @Test
+    void express_ultimoResultado_avisaFinDelTorneo() {
+        express();
+        Jornada fourth = schedule.getJornadas().get(1);
+        fourth.getMatches().getFirst().setStatus(MatchStatus.COMPLETED);
+
+        notifier.notifyIfCompleted(league, schedule, 4);
+
+        ArgumentCaptor<PushMessage> message = ArgumentCaptor.forClass(PushMessage.class);
+        verify(pushNotificationPort).send(eq(List.of("t-ash", "t-brock1", "t-brock2")), message.capture());
+        assertThat(message.getValue().title()).isEqualTo("Torneo terminado");
+        assertThat(message.getValue().body()).isEqualTo("Kanto: ya están todos los resultados.");
+        assertThat(message.getValue().path()).isEqualTo("/leagues/l1/teams");
+        assertThat(fourth.getCompletionNotified()).isTrue();
+    }
 }

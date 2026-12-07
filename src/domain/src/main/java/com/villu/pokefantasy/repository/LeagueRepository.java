@@ -3,6 +3,7 @@ package com.villu.pokefantasy.repository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.LeagueMember;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,4 +23,7 @@ public interface LeagueRepository {
 
     /** Ligas cuyo nombre contiene 'text' (sin distinguir mayúsculas; el texto se busca tal cual, no como regex). */
     List<LeagueEntity> findByNameContaining(String text, int limit);
+
+    /** Ligas express cuyo torneo empieza en alguno de esos sábados (yyyy-MM-dd). */
+    List<LeagueEntity> findExpressInPlay(Collection<String> saturdays);
 }

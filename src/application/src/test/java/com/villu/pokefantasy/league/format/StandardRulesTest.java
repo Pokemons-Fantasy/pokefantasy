@@ -2,12 +2,14 @@ package com.villu.pokefantasy.league.format;
 
 import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
 import com.villu.pokefantasy.commands.schedule.WindowClock;
+import com.villu.pokefantasy.commands.schedule.replay.ReplayCandidates;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.repository.entity.DraftPick;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Jornada;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
+import com.villu.pokefantasy.repository.entity.ScheduleEntity.MatchLineup;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -148,7 +150,7 @@ class StandardRulesTest {
 
     @Test
     void lockedMessage() {
-        assertThat(rules().lockedMessage(lockedThrough(2))).isEqualTo("'Lapras' está bloqueado hasta que termine la jornada 2.");
+        assertThat(rules().lockedMessage(lockedThrough(2), schedule())).isEqualTo("'Lapras' está bloqueado hasta que termine la jornada 2.");
     }
 
     @Test
@@ -191,7 +193,7 @@ class StandardRulesTest {
     void requireLineupOpen_partidoJugado_409() {
         Jornada j1 = jornada(1, START, MatchStatus.COMPLETED, MatchStatus.PENDING);
         ScheduleEntity schedule = schedule(j1);
-        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule, j1, j1.getMatches().getFirst(), null))
+        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule, j1, j1.getMatches().getFirst(), null, "ash"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Solo se puede declarar la alineación de un partido pendiente de la jornada actual.");
     }
@@ -201,7 +203,7 @@ class StandardRulesTest {
         Jornada j1 = jornada(1, START, MatchStatus.PENDING);
         Jornada j2 = jornada(2, "2026-06-13", MatchStatus.PENDING);
         ScheduleEntity schedule = schedule(j1, j2);
-        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule, j2, j2.getMatches().getFirst(), null))
+        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule, j2, j2.getMatches().getFirst(), null, "ash"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Solo se puede declarar la alineación de un partido pendiente de la jornada actual.");
     }
@@ -209,7 +211,7 @@ class StandardRulesTest {
     @Test
     void requireLineupOpen_sinFecha_409() {
         Jornada j1 = jornada(1, MatchStatus.PENDING);
-        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null))
+        assertThatThrownBy(() -> at(SATURDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null, "ash"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("La alineación se declara con las fechas de la temporada configuradas.");
     }
@@ -217,7 +219,7 @@ class StandardRulesTest {
     @Test
     void requireLineupOpen_mercadoSinCerrar_409ConLaHora() {
         Jornada j1 = jornada(1, START, MatchStatus.PENDING);
-        assertThatThrownBy(() -> at(WEDNESDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null))
+        assertThatThrownBy(() -> at(WEDNESDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null, "ash"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("La alineación se puede declarar desde el cierre del mercado (05/06 16:00).");
     }
@@ -225,7 +227,7 @@ class StandardRulesTest {
     @Test
     void requireLineupOpen_mercadoCerrado_ok() {
         Jornada j1 = jornada(1, START, MatchStatus.PENDING);
-        assertThatCode(() -> at(SATURDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null))
+        assertThatCode(() -> at(SATURDAY).requireLineupOpen(schedule(j1), j1, j1.getMatches().getFirst(), null, "ash"))
                 .doesNotThrowAnyException();
     }
 
@@ -273,9 +275,25 @@ class StandardRulesTest {
     }
 
     @Test
+    void replayWindow_hastaOchoDiasDespuesDelLunes() {
+        Jornada j1 = jornada(1, START, MatchStatus.PENDING);
+        ReplayWindow window = rules().replayWindow(j1, j1.getMatches().getFirst(), null);
+        assertThat(window.untilEpoch()).isEqualTo(window.fromEpoch() + ReplayCandidates.WEEK_SECONDS);
+    }
+
+    @Test
+    void protectedUntil_siempreVacio() {
+        Jornada j1 = jornada(1, START, MatchStatus.PENDING);
+        Match match = j1.getMatches().getFirst();
+        match.setPlayer1Lineup(new MatchLineup(List.of("Lapras"), null, List.of(), Instant.now()));
+        match.setPlayer2Lineup(new MatchLineup(List.of("Onix"), null, List.of(), Instant.now()));
+        assertThat(rules().protectedUntil(match)).isEmpty();
+    }
+
+    @Test
     void replayWindow_sinFecha_nulls() {
         Jornada j1 = jornada(1, MatchStatus.PENDING);
-        assertThat(rules().replayWindow(j1, j1.getMatches().getFirst(), null)).isEqualTo(new ReplayWindow(null, null));
+        assertThat(rules().replayWindow(j1, j1.getMatches().getFirst(), null)).isEqualTo(new ReplayWindow(null, null, null));
     }
 
     // ── temporada ───────────────────────────────────────────────────────────

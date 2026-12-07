@@ -2,6 +2,7 @@ package com.villu.pokefantasy.league.format;
 
 import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
 import com.villu.pokefantasy.commands.schedule.RoundRobinScheduler;
+import com.villu.pokefantasy.commands.schedule.replay.ReplayCandidates;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.repository.entity.DraftPick;
@@ -11,6 +12,7 @@ import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -75,14 +77,15 @@ public class StandardRules implements LeagueFormatRules {
     }
 
     @Override
-    public String lockedMessage(DraftPick pick) {
+    public String lockedMessage(DraftPick pick, ScheduleEntity schedule) {
         return "'" + pick.getPokemonName() + "' está bloqueado hasta que termine la jornada "
                 + pick.getLockedThroughJornada() + ".";
     }
 
     /** Partido pendiente de la jornada activa, con fechas y con su mercado ya cerrado (equipo congelado). */
     @Override
-    public void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings) {
+    public void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
+                                  String username) {
         boolean active = windows.getActiveJornada(schedule)
                 .map(a -> a.getRoundNumber() == jornada.getRoundNumber())
                 .orElse(false);
@@ -136,7 +139,14 @@ public class StandardRules implements LeagueFormatRules {
                         .atStartOfDay(LEAGUE_ZONE).toEpochSecond();
         Long marketClosedEpoch = windows.lineupOpensAt(jornada, settings)
                 .map(t -> t.atZone(LEAGUE_ZONE).toEpochSecond()).orElse(null);
-        return new ReplayWindow(fromEpoch, marketClosedEpoch);
+        Long untilEpoch = fromEpoch == null ? null : fromEpoch + ReplayCandidates.WEEK_SECONDS;
+        return new ReplayWindow(fromEpoch, untilEpoch, marketClosedEpoch);
+    }
+
+    /** Las alineaciones se declaran con el mercado cerrado: no hay nada que proteger. */
+    @Override
+    public Optional<Instant> protectedUntil(Match match) {
+        return Optional.empty();
     }
 
     @Override
