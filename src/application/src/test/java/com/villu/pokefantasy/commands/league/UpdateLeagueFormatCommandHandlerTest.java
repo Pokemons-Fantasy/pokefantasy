@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.league;
 
+import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.LeagueRole;
 import com.villu.pokefantasy.dto.MatchStatus;
@@ -7,9 +8,11 @@ import com.villu.pokefantasy.dto.PushMessage;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
 import com.villu.pokefantasy.league.LeagueAdminGuard;
 import com.villu.pokefantasy.league.LeaguePushTokens;
+import com.villu.pokefantasy.repository.DraftRepository;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.PushNotificationPort;
 import com.villu.pokefantasy.repository.ScheduleRepository;
+import com.villu.pokefantasy.repository.entity.DraftEntity;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.LeagueMember;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
@@ -53,6 +56,7 @@ class UpdateLeagueFormatCommandHandlerTest {
     @Mock private LeagueAdminGuard leagueAdminGuard;
     @Mock private LeagueRepository leagueRepository;
     @Mock private ScheduleRepository scheduleRepository;
+    @Mock private DraftRepository draftRepository;
     @Mock private LeaguePushTokens leaguePushTokens;
     @Mock private PushNotificationPort pushNotificationPort;
 
@@ -61,7 +65,7 @@ class UpdateLeagueFormatCommandHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new UpdateLeagueFormatCommandHandler(leagueAdminGuard, leagueRepository, scheduleRepository,
+        handler = new UpdateLeagueFormatCommandHandler(leagueAdminGuard, leagueRepository, scheduleRepository, draftRepository,
                 leaguePushTokens, pushNotificationPort);
         league = new LeagueEntity();
         league.setId(LEAGUE);
@@ -146,6 +150,35 @@ class UpdateLeagueFormatCommandHandlerTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("El formato solo se puede cambiar hasta que termine el draft.");
         verify(leagueRepository, never()).save(any());
+    }
+
+    private void draftInProgress() {
+        DraftEntity draft = new DraftEntity();
+        draft.setStatus(DraftStatus.IN_PROGRESS);
+        lenient().when(draftRepository.findLatestByLeagueId(LEAGUE)).thenReturn(Optional.of(draft));
+    }
+
+    /** El cierre del draft genera el calendario según el formato: cambiarlo a la vez daría uno de otro formato. */
+    @Test
+    void cambiarFormato_conDraftEnCurso_409() {
+        draftInProgress();
+
+        assertThatThrownBy(() -> handler.handle(
+                new UpdateLeagueFormatCommand(LEAGUE, LeagueFormat.EXPRESS, saturday(1).toString(), ADMIN)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("No se puede cambiar el formato con el draft en curso.");
+        verify(leagueRepository, never()).save(any());
+    }
+
+    @Test
+    void moverFinde_conDraftEnCurso_permitido() {
+        express(saturday(1));
+        draftInProgress();
+
+        handler.handle(new UpdateLeagueFormatCommand(LEAGUE, LeagueFormat.EXPRESS, saturday(2).toString(), ADMIN));
+
+        assertThat(league.getExpressWeekend()).isEqualTo(saturday(2).toString());
+        verify(leagueRepository).save(league);
     }
 
     @Test

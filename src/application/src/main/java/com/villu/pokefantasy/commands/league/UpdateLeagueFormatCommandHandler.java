@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.league;
 
+import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.dto.PushMessage;
@@ -7,6 +8,7 @@ import com.villu.pokefantasy.league.LeagueAdminGuard;
 import com.villu.pokefantasy.league.LeaguePushTokens;
 import com.villu.pokefantasy.league.format.ExpressWeekend;
 import com.villu.pokefantasy.mediator.CommandHandler;
+import com.villu.pokefantasy.repository.DraftRepository;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.PushNotificationPort;
 import com.villu.pokefantasy.repository.ScheduleRepository;
@@ -38,15 +40,18 @@ public class UpdateLeagueFormatCommandHandler implements CommandHandler<UpdateLe
     private final LeagueAdminGuard leagueAdminGuard;
     private final LeagueRepository leagueRepository;
     private final ScheduleRepository scheduleRepository;
+    private final DraftRepository draftRepository;
     private final LeaguePushTokens leaguePushTokens;
     private final PushNotificationPort pushNotificationPort;
 
     public UpdateLeagueFormatCommandHandler(LeagueAdminGuard leagueAdminGuard, LeagueRepository leagueRepository,
-                                            ScheduleRepository scheduleRepository, LeaguePushTokens leaguePushTokens,
+                                            ScheduleRepository scheduleRepository, DraftRepository draftRepository,
+                                            LeaguePushTokens leaguePushTokens,
                                             PushNotificationPort pushNotificationPort) {
         this.leagueAdminGuard = leagueAdminGuard;
         this.leagueRepository = leagueRepository;
         this.scheduleRepository = scheduleRepository;
+        this.draftRepository = draftRepository;
         this.leaguePushTokens = leaguePushTokens;
         this.pushNotificationPort = pushNotificationPort;
     }
@@ -58,6 +63,11 @@ public class UpdateLeagueFormatCommandHandler implements CommandHandler<UpdateLe
             throw new IllegalArgumentException("Indica el formato de la liga.");
         }
         LeagueFormat current = league.isExpress() ? LeagueFormat.EXPRESS : LeagueFormat.STANDARD;
+        // El cierre del draft genera el calendario del formato que haya: cambiarlo a la vez daría uno del otro.
+        if (command.format() != current && draftRepository.findLatestByLeagueId(league.getId())
+                .map(d -> d.getStatus() == DraftStatus.IN_PROGRESS).orElse(false)) {
+            throw new IllegalStateException("No se puede cambiar el formato con el draft en curso.");
+        }
         Optional<ScheduleEntity> schedule = scheduleRepository.findByLeagueId(league.getId());
         if (command.format() != current && schedule.isPresent()) {
             throw new IllegalStateException("El formato solo se puede cambiar hasta que termine el draft.");

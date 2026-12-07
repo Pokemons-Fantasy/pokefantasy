@@ -99,6 +99,11 @@ public class UpdateLeagueSettingsCommandHandler
         LeagueSettings previous = league.getSettings();
         boolean dateChanged = !Objects.equals(command.seasonStartDate(),
                 previous != null ? previous.getSeasonStartDate() : null);
+        // En express el torneo es el fin de semana elegido: una fecha de inicio escribiría fechas en sus jornadas.
+        if (league.isExpress() && dateChanged && command.seasonStartDate() != null) {
+            throw new IllegalArgumentException(
+                    "Una liga express no tiene fecha de inicio: el torneo se juega el fin de semana elegido.");
+        }
         Optional<ScheduleEntity> schedule = dateChanged
                 ? scheduleRepository.findByLeagueId(command.leagueId()) : Optional.empty();
         if (schedule.map(s -> rulesResolver.forLeague(league).hasSeasonStarted(s, previous)).orElse(false)) {
