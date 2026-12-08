@@ -16,6 +16,8 @@ import java.util.List;
 @Document(collection = "leagues")
 // "Mis ligas" (findByMemberUsername) filtra por members.username.
 @CompoundIndex(name = "members_username", def = "{'members.username': 1}")
+// El import rápido de las ligas express (findExpressInPlay, cada 3 min) filtra por formato y sábado.
+@CompoundIndex(name = "format_expressWeekend", def = "{'format': 1, 'expressWeekend': 1}")
 public class LeagueEntity {
     @Id
     private String id;

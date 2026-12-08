@@ -85,7 +85,7 @@ public final class ReplayCandidates {
             reason = "Otro formato";
         } else if (ctx.fromEpoch() != null && (replay.uploadtime() < ctx.fromEpoch()
                 || ctx.untilEpoch() != null && replay.uploadtime() >= ctx.untilEpoch())) {
-            reason = "Fuera de la semana de la jornada";
+            reason = "Fuera de plazo";
         } else if (log.tie()) {
             reason = "Empate";
         } else if (winnerUsername == null) {
