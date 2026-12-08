@@ -20,15 +20,9 @@ import java.util.Set;
 @Service
 public class DraftTurnService {
 
-    static final int DEFAULT_MAX_TEAM_SIZE = 10;
-
-    /** Rondas del draft y tope de equipo: {@code maxTeamSize} de la liga, o 10 si no está configurado. */
+    /** Rondas del draft y tope de equipo (ver {@link LeagueEntity#maxTeamSize()}); sin liga, el valor por defecto. */
     public int maxTeamSize(LeagueEntity league) {
-        if (league != null && league.getSettings() != null) {
-            Integer max = league.getSettings().getMaxTeamSize();
-            if (max != null && max > 0) return max;
-        }
-        return DEFAULT_MAX_TEAM_SIZE;
+        return league != null ? league.maxTeamSize() : LeagueEntity.DEFAULT_MAX_TEAM_SIZE;
     }
 
     public int priceOf(DraftEntity draft, ClosedListEntity entry) {

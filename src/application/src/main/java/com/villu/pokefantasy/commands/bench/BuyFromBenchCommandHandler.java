@@ -62,18 +62,9 @@ public class BuyFromBenchCommandHandler implements CommandHandler<BuyFromBenchCo
 
         teamTransferService.requireOnBench(draft, pokemonName);
 
-        // Buyer's team must not exceed maxTeamSize
+        teamTransferService.requireRoomInTeam(market, username, "No puedes comprar más Pokémon del banquillo.");
+
         LeagueSettings settings = league.getSettings();
-        int maxTeamSize = (settings != null && settings.getMaxTeamSize() != null) ? settings.getMaxTeamSize() : 20;
-
-        long currentTeamSize = draft.teamSize(username);
-
-        if (currentTeamSize >= maxTeamSize) {
-            throw new IllegalStateException(
-                    "Tu equipo está lleno (" + maxTeamSize + "/" + maxTeamSize +
-                    "). No puedes comprar más Pokémon del banquillo.");
-        }
-
         int price = tierPricingService.priceForTier(settings, benchEntry.getTier());
         teamTransferService.charge(buyerMember, price);
         leagueRepository.save(league);
