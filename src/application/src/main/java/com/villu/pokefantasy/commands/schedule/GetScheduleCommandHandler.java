@@ -12,6 +12,7 @@ import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
+import com.villu.pokefantasy.repository.entity.ScheduleEntity.Jornada;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.MatchLineup;
 import com.villu.pokefantasy.response.ScheduleResponse;
@@ -79,7 +80,8 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
                                     .shiftable(rules.isShiftable(entity, j))
                                     .matches(j.getMatches() == null ? List.of() :
                                             j.getMatches().stream()
-                                                    .map(m -> toMatch(m, viewer, periodOpen, periodPending, rules))
+                                                    .map(m -> toMatch(entity, j, m, settings, viewer, periodOpen,
+                                                            periodPending, rules))
                                                     .collect(Collectors.toList()))
                                     .build();
                         })
@@ -96,13 +98,18 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
 
     /**
      * {@code periodOpen}: la jornada del partido admite declarar alineaciones ahora; {@code periodPending}: las
-     * admitirá cuando cierre su mercado.
+     * admitirá cuando cierre su mercado. Con el periodo abierto, las reglas aún pueden impedir declarar (en express,
+     * revelar antes del sábado o con otro revelado protegido): entonces {@code lineupOpen} es false y va el motivo.
      */
-    private static ScheduleResponse.MatchResponse toMatch(Match m, String viewer, boolean periodOpen,
+    private static ScheduleResponse.MatchResponse toMatch(ScheduleEntity schedule, Jornada jornada, Match m,
+                                                          LeagueSettings settings, String viewer, boolean periodOpen,
                                                           boolean periodPending, LeagueFormatRules rules) {
         boolean revealed = m.lineupsRevealed();
         boolean player = viewer.equals(m.getPlayer1()) || viewer.equals(m.getPlayer2());
         boolean declarable = player && !revealed && m.getStatus() == MatchStatus.PENDING;
+        String blockedReason = declarable && periodOpen
+                ? rules.lineupBlockedReason(schedule, jornada, m, settings, viewer).orElse(null)
+                : null;
         return ScheduleResponse.MatchResponse.builder()
                 .id(m.getId())
                 .player1(m.getPlayer1())
@@ -115,7 +122,8 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
                 .player2LineupSubmitted(m.getPlayer2Lineup() != null)
                 .player1Lineup(revealed || viewer.equals(m.getPlayer1()) ? toLineup(m.getPlayer1Lineup()) : null)
                 .player2Lineup(revealed || viewer.equals(m.getPlayer2()) ? toLineup(m.getPlayer2Lineup()) : null)
-                .lineupOpen(declarable && periodOpen)
+                .lineupOpen(declarable && periodOpen && blockedReason == null)
+                .lineupBlockedReason(blockedReason)
                 .lineupPending(declarable && periodPending)
                 .replayIds(m.getReplayIds())
                 .importWarnings(m.getImportWarnings())

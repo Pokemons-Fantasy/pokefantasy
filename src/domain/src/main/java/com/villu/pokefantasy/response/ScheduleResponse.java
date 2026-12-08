@@ -72,6 +72,11 @@ public class ScheduleResponse {
         private List<String> importWarnings;
         /** Liga express: hasta cuándo (instante ISO) están protegidos los Pokémon de las dos alineaciones reveladas; null si no lo están. */
         private String protectedUntil;
+        /**
+         * Por qué quien pide no puede declarar ahora aunque el periodo esté abierto (p. ej. en express, revelar antes
+         * del sábado); null si puede o si no le toca.
+         */
+        private String lineupBlockedReason;
     }
 
     @Data

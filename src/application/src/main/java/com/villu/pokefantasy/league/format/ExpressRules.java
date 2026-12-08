@@ -91,34 +91,34 @@ public class ExpressRules implements LeagueFormatRules {
      * a la vez más de un equipo.
      */
     @Override
-    public void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
-                                  String username) {
+    public Optional<String> lineupBlockedReason(ScheduleEntity schedule, Jornada jornada, Match match,
+                                                LeagueSettings settings, String username) {
         if (match.getStatus() != MatchStatus.PENDING) {
-            throw new IllegalStateException("Solo se puede declarar la alineación de un partido pendiente.");
+            return Optional.of("Solo se puede declarar la alineación de un partido pendiente.");
         }
         if (!now().isBefore(weekend.end())) {
-            throw new IllegalStateException("El torneo ha terminado.");
+            return Optional.of("El torneo ha terminado.");
         }
         boolean isPlayer1 = username.equals(match.getPlayer1());
         MatchLineup own = isPlayer1 ? match.getPlayer1Lineup() : match.getPlayer2Lineup();
         MatchLineup rivals = isPlayer1 ? match.getPlayer2Lineup() : match.getPlayer1Lineup();
         if (own != null || rivals == null) {
-            return;
+            return Optional.empty();
         }
         String rival = isPlayer1 ? match.getPlayer2() : match.getPlayer1();
         // Revelar antes del torneo gastaría la protección antes de poder jugar y dejaría la alineación a la vista.
         if (now().isBefore(weekend.start())) {
-            throw new IllegalStateException(rival + " ya ha declarado: las alineaciones se revelan desde el sábado a "
-                    + "las 00:00, declara la tuya cuando empiece el torneo.");
+            return Optional.of(rival + " ya ha declarado: las alineaciones se revelan desde el sábado a las 00:00, "
+                    + "declara la tuya cuando empiece el torneo.");
         }
         if (hasOtherProtectedReveal(schedule, match, username)) {
-            throw new IllegalStateException(
-                    "Ya tienes otro partido con las alineaciones reveladas y sin resultado: juégalo antes.");
+            return Optional.of("Ya tienes otro partido con las alineaciones reveladas y sin resultado: juégalo antes.");
         }
         if (hasOtherProtectedReveal(schedule, match, rival)) {
-            throw new IllegalStateException(rival
+            return Optional.of(rival
                     + " tiene otro partido con las alineaciones reveladas y sin resultado: espera a que lo juegue.");
         }
+        return Optional.empty();
     }
 
     @Override

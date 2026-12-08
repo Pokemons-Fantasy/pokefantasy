@@ -193,7 +193,13 @@ class GetScheduleCommandHandlerTest {
     void lineupOpen_onlyForPlayersWhilePeriodOpenAndNotRevealed() {
         Match match = new Match("m1", "ash", "misty", null, MatchStatus.PENDING);
         ScheduleEntity schedule = scheduleWith(match);
-        when(jornadaWindowService.isLineupPeriodOpen(schedule, schedule.getJornadas().get(0), null)).thenReturn(true);
+        // Periodo abierto = jornada activa, con fecha y con el mercado cerrado (como en JornadaWindowService)
+        Jornada jornada = schedule.getJornadas().get(0);
+        jornada.setStartDate("2026-12-05");
+        when(jornadaWindowService.getStealDeadline("2026-12-05", null)).thenReturn(LocalDateTime.of(2026, 12, 3, 23, 59));
+        when(jornadaWindowService.getSwapDeadline("2026-12-05", null)).thenReturn(LocalDateTime.of(2026, 12, 4, 16, 0));
+        when(jornadaWindowService.getActiveJornada(schedule)).thenReturn(Optional.of(jornada));
+        when(jornadaWindowService.isLineupPeriodOpen(schedule, jornada, null)).thenReturn(true);
 
         assertThat(matchSeenBy("ash").isLineupOpen()).isTrue();
         assertThat(matchSeenBy("brock").isLineupOpen()).isFalse();
@@ -201,6 +207,53 @@ class GetScheduleCommandHandlerTest {
         match.setPlayer1Lineup(ASH_LINEUP);
         match.setPlayer2Lineup(MISTY_LINEUP);
         assertThat(matchSeenBy("ash").isLineupOpen()).isFalse();
+    }
+
+    /** Liga express del finde 2026-12-12 vista a {@code now}: ash vs misty con la alineación de misty ya enviada. */
+    private void expressWithMistyDeclared(LocalDateTime now) {
+        java.time.ZoneId zone = JornadaWindowService.LEAGUE_ZONE;
+        handler = new GetScheduleCommandHandler(scheduleRepository, leagueRepository,
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.at(jornadaWindowService,
+                        java.time.Clock.fixed(now.atZone(zone).toInstant(), zone)),
+                leagueMembershipGuard);
+        Match match = new Match("m1", "ash", "misty", null, MatchStatus.PENDING);
+        match.setPlayer2Lineup(MISTY_LINEUP);
+        scheduleWith(match);
+        com.villu.pokefantasy.repository.entity.LeagueEntity league = new com.villu.pokefantasy.repository.entity.LeagueEntity();
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
+    }
+
+    @Test
+    void lineupBloqueado_lineupOpenFalseConMotivo() {
+        expressWithMistyDeclared(LocalDateTime.of(2026, 12, 11, 20, 0));
+
+        ScheduleResponse.MatchResponse ash = matchSeenBy("ash");
+
+        assertThat(ash.isLineupOpen()).isFalse();
+        assertThat(ash.getLineupBlockedReason()).isEqualTo("misty ya ha declarado: las alineaciones se revelan desde "
+                + "el sábado a las 00:00, declara la tuya cuando empiece el torneo.");
+    }
+
+    @Test
+    void lineupSinMotivo_lineupOpenTrue() {
+        expressWithMistyDeclared(LocalDateTime.of(2026, 12, 12, 0, 0));
+
+        ScheduleResponse.MatchResponse ash = matchSeenBy("ash");
+
+        assertThat(ash.isLineupOpen()).isTrue();
+        assertThat(ash.getLineupBlockedReason()).isNull();
+    }
+
+    @Test
+    void quienNoJuega_sinMotivo() {
+        expressWithMistyDeclared(LocalDateTime.of(2026, 12, 11, 20, 0));
+
+        ScheduleResponse.MatchResponse brock = matchSeenBy("brock");
+
+        assertThat(brock.isLineupOpen()).isFalse();
+        assertThat(brock.getLineupBlockedReason()).isNull();
     }
 
     @Test

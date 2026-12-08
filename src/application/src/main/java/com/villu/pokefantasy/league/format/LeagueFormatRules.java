@@ -35,9 +35,17 @@ public interface LeagueFormatRules {
     /** Mensaje del 409 de un Pokémon bloqueado. */
     String lockedMessage(DraftPick pick, ScheduleEntity schedule);
 
-    /** 409 con el mensaje que toque si {@code username} no puede declarar ahora su alineación en {@code match}. */
-    void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
-                           String username);
+    /** Por qué {@code username} no puede declarar ahora su alineación en {@code match}; vacío si puede. */
+    Optional<String> lineupBlockedReason(ScheduleEntity schedule, Jornada jornada, Match match,
+                                         LeagueSettings settings, String username);
+
+    /** 409 con el motivo de {@link #lineupBlockedReason} si {@code username} no puede declarar ahora. */
+    default void requireLineupOpen(ScheduleEntity schedule, Jornada jornada, Match match, LeagueSettings settings,
+                                   String username) {
+        lineupBlockedReason(schedule, jornada, match, settings, username).ifPresent(reason -> {
+            throw new IllegalStateException(reason);
+        });
+    }
 
     boolean isLineupOpen(ScheduleEntity schedule, Jornada jornada, LeagueSettings settings);
 

@@ -299,6 +299,37 @@ class UpdateLeagueSettingsCommandHandlerTest {
         verify(scheduleRepository, never()).save(any());
     }
 
+    /** Una liga express no tiene fecha de inicio: cambiarla escribiría fechas en sus jornadas. */
+    @Test
+    void express_seasonStartDateNueva_400() {
+        LeagueEntity league = leagueWithAdmin("ash");
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        when(leagueAdminGuard.requireLeagueAdmin("l1", "ash")).thenReturn(league);
+        when(draftRepository.findLatestByLeagueId("l1")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> handler.handle(cmdWithSeasonStart("2026-12-12")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Una liga express no tiene fecha de inicio: el torneo se juega el fin de semana elegido.");
+        verify(leagueRepository, never()).save(any());
+    }
+
+    /** Un front que reenvía el formulario con la fecha que ya tenía guardada no falla ni mueve nada. */
+    @Test
+    void express_mismaSeasonStartDate_guarda() {
+        LeagueEntity league = leagueWithAdmin("ash");
+        league.setFormat(com.villu.pokefantasy.dto.LeagueFormat.EXPRESS);
+        league.setExpressWeekend("2026-12-12");
+        league.setSettings(LeagueSettings.builder().seasonStartDate("2026-11-07").build());
+        when(leagueAdminGuard.requireLeagueAdmin("l1", "ash")).thenReturn(league);
+        when(draftRepository.findLatestByLeagueId("l1")).thenReturn(Optional.empty());
+
+        handler.handle(cmdWithSeasonStart("2026-11-07"));
+
+        verify(leagueRepository).save(league);
+        verify(scheduleRepository, never()).save(any());
+    }
+
     @Test
     void handle_seasonStartDateMoved_beforeStart_keepsGaps() {
         LeagueEntity league = leagueWithAdmin("ash");

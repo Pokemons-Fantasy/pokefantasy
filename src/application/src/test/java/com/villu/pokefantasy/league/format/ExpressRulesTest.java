@@ -275,6 +275,46 @@ class ExpressRulesTest {
     }
 
     @Test
+    void lineupBlockedReason_revelarAntesDelFinde_motivo() {
+        ScheduleEntity schedule = schedule();
+        Match ashVsMisty = find(schedule, "m1");
+        ashVsMisty.setPlayer2Lineup(lineup(FRIDAY.minusHours(1), "Starmie"));
+        assertThat(rulesAt(FRIDAY).lineupBlockedReason(schedule, jornada1(schedule), ashVsMisty, null, "ash"))
+                .contains("misty ya ha declarado: las alineaciones se revelan desde el sábado a las 00:00, "
+                        + "declara la tuya cuando empiece el torneo.");
+    }
+
+    @Test
+    void lineupBlockedReason_cambiarLaPropiaAntesDelFinde_vacio() {
+        ScheduleEntity schedule = schedule();
+        Match ashVsMisty = find(schedule, "m1");
+        ashVsMisty.setPlayer1Lineup(lineup(FRIDAY.minusHours(1), "Pikachu"));
+        assertThat(rulesAt(FRIDAY).lineupBlockedReason(schedule, jornada1(schedule), ashVsMisty, null, "ash"))
+                .isEmpty();
+    }
+
+    @Test
+    void lineupBlockedReason_otroReveladoProtegido_motivo() {
+        ScheduleEntity schedule = schedule();
+        reveal(schedule, "m1", SATURDAY_10.minusMinutes(30), "Pikachu");
+        Match ashVsBrock = find(schedule, "m3");
+        ashVsBrock.setPlayer2Lineup(lineup(SATURDAY_10.minusMinutes(30), "Onix"));
+        assertThat(rulesAt(SATURDAY_10)
+                .lineupBlockedReason(schedule, schedule.getJornadas().get(1), ashVsBrock, null, "ash"))
+                .contains("Ya tienes otro partido con las alineaciones reveladas y sin resultado: juégalo antes.");
+    }
+
+    @Test
+    void lineupBlockedReason_sabado_vacio() {
+        ScheduleEntity schedule = schedule();
+        Match ashVsMisty = find(schedule, "m1");
+        ashVsMisty.setPlayer2Lineup(lineup(FRIDAY, "Starmie"));
+        assertThat(rulesAt(LocalDateTime.of(2026, 12, 12, 0, 0))
+                .lineupBlockedReason(schedule, jornada1(schedule), ashVsMisty, null, "ash"))
+                .isEmpty();
+    }
+
+    @Test
     void isLineupOpen_hastaElDomingo2359() {
         ScheduleEntity schedule = schedule();
         assertThat(rulesAt(FRIDAY).isLineupOpen(schedule, jornada1(schedule), null)).isTrue();

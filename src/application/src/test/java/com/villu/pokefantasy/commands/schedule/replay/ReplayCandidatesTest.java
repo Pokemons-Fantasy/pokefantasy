@@ -66,7 +66,7 @@ class ReplayCandidatesTest {
                         org.assertj.core.groups.Tuple.tuple("format", "Otro formato"),
                         org.assertj.core.groups.Tuple.tuple("tie", "Empate"),
                         org.assertj.core.groups.Tuple.tuple("used-1", "Ya usado en otro partido"),
-                        org.assertj.core.groups.Tuple.tuple("old", "Fuera de la semana de la jornada"));
+                        org.assertj.core.groups.Tuple.tuple("old", "Fuera de plazo"));
         assertThat(out).noneMatch(ReplayCandidateResponse::isSelectable);
     }
 
@@ -84,7 +84,7 @@ class ReplayCandidatesTest {
         long afterWeek = FROM + ReplayCandidates.WEEK_SECONDS + 1;
 
         assertThat(ReplayCandidates.evaluate(ctx(null), List.of(ok("late", "Ash Ketchum", null, null, afterWeek)))
-                .getFirst().getReason()).isEqualTo("Fuera de la semana de la jornada");
+                .getFirst().getReason()).isEqualTo("Fuera de plazo");
         assertThat(ReplayCandidates.evaluate(ctx(null),
                 List.of(ok("sunday", "Ash Ketchum", null, null, FROM + ReplayCandidates.WEEK_SECONDS - 1)))
                 .getFirst().isSelectable()).isTrue();
