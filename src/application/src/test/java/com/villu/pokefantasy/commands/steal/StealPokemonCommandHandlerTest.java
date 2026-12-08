@@ -330,6 +330,32 @@ class StealPokemonCommandHandlerTest {
                 .hasMessageContaining("suficientes monedas");
     }
 
+    // ── Equipo lleno ─────────────────────────────────────────────────────────
+
+    @Test
+    void steal_conElEquipoLleno_da409YNoCobraNiGuarda() {
+        DraftEntity draft = completedDraftWithPick(VICTIM, TARGET, 6);
+        draft.getPicks().add(new DraftPick(STEALER, "pikachu", 25, 1, Instant.now(), null, null));
+        draft.getPicks().add(new DraftPick(STEALER, "eevee", 133, 2, Instant.now(), null, null));
+        ScheduleEntity schedule = scheduleWithActiveJornada(2);
+        LeagueEntity league = leagueWithTwoMembers(1000, 500);
+        league.setSettings(LeagueSettings.builder().maxTeamSize(2).priceTierS(300).build());
+
+        when(draftRepository.findLatestByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(draft));
+        when(scheduleRepository.findByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(schedule));
+        when(jornadaWindowService.isStealWindowOpen(any(), any())).thenReturn(true);
+        when(leagueRepository.findById(LEAGUE_ID)).thenReturn(Optional.of(league));
+
+        assertThatThrownBy(() -> handler.handle(new StealPokemonCommand(LEAGUE_ID, STEALER, TARGET)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Tu equipo está lleno (2/2). Libera un Pokémon para robar.");
+        assertThat(getMember(league, STEALER).getCoinBalance()).isEqualTo(1000);
+        assertThat(getMember(league, VICTIM).getCoinBalance()).isEqualTo(500);
+        verify(draftRepository, never()).save(any());
+        verify(leagueRepository, never()).save(any());
+        verify(activityEventRepository, never()).save(any());
+    }
+
     // ── Tier B price used ─────────────────────────────────────────────────────
 
     @Test

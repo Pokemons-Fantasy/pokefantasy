@@ -40,4 +40,16 @@ public class LeagueEntity {
     public boolean isExpress() {
         return format == LeagueFormat.EXPRESS;
     }
+
+    /** Tope de equipo si la liga no tiene {@code maxTeamSize} (ligas anteriores al ajuste). */
+    public static final int DEFAULT_MAX_TEAM_SIZE = 10;
+
+    /**
+     * Tope de Pokémon por equipo: rondas del draft y límite de compras y robos. {@code maxTeamSize} de los ajustes,
+     * o {@link #DEFAULT_MAX_TEAM_SIZE}. No es un getter de propiedad: no se persiste.
+     */
+    public int maxTeamSize() {
+        Integer max = settings == null ? null : settings.getMaxTeamSize();
+        return max != null && max > 0 ? max : DEFAULT_MAX_TEAM_SIZE;
+    }
 }

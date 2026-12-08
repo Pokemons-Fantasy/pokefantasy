@@ -102,6 +102,18 @@ public class TeamTransferService {
         member.setCoinBalance(member.getCoinBalance() - amount);
     }
 
+    /**
+     * 409 si el equipo de {@code username} ya tiene {@link LeagueEntity#maxTeamSize()} Pokémon o más (compra, robo).
+     * {@code hint} dice qué hacer, tras "Tu equipo está lleno (N/M).".
+     */
+    public void requireRoomInTeam(Market market, String username, String hint) {
+        long size = market.draft().teamSize(username);
+        int max = market.league().maxTeamSize();
+        if (size >= max) {
+            throw new IllegalStateException("Tu equipo está lleno (" + size + "/" + max + "). " + hint);
+        }
+    }
+
     public void requireOnBench(DraftEntity draft, String pokemonName) {
         if (draft.ownedPokemonNames().contains(pokemonName.toLowerCase())) {
             throw new IllegalStateException("'" + pokemonName + "' no está en el banquillo");
