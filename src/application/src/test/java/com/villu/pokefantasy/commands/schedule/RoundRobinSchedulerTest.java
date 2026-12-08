@@ -14,6 +14,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RoundRobinSchedulerTest {
 
     @Test
+    void generateSingleLeg_unaVueltaSinFechas() {
+        List<Jornada> jornadas = RoundRobinScheduler.generateSingleLeg(List.of("a", "b", "c", "d"));
+
+        assertThat(jornadas).hasSize(3);
+        assertThat(jornadas).allMatch(j -> j.getStartDate() == null);
+        assertThat(jornadas.stream().flatMap(j -> j.getMatches().stream())).hasSize(6);
+    }
+
+    @Test
+    void generateSingleLeg_impares_conBye() {
+        List<Jornada> jornadas = RoundRobinScheduler.generateSingleLeg(List.of("a", "b", "c"));
+
+        assertThat(jornadas).hasSize(3);
+        assertThat(jornadas.stream().flatMap(j -> j.getMatches().stream())).hasSize(3);
+    }
+
+    @Test
     void generate_fourPlayers_producesSixJornadas() {
         List<String> players = List.of("ash", "brock", "misty", "gary");
         List<Jornada> jornadas = RoundRobinScheduler.generate(players);

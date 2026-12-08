@@ -1,8 +1,10 @@
 package com.villu.pokefantasy.team;
 
-import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
+import com.villu.pokefantasy.commands.schedule.LineupWithdrawalService;
 import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
+import com.villu.pokefantasy.league.format.LeagueFormatRules;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
 import com.villu.pokefantasy.repository.DraftRepository;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
@@ -21,9 +23,9 @@ import java.time.Instant;
  * swap, compra y liberación). Los equipos viven solo en {@code draft.picks}: aquí se modifican los
  * picks en memoria y cada handler guarda draft y liga dentro de su transacción.
  * <p>
- * Un Pokémon que entra en un equipo después del draft (robo, trade, compra o swap con la banca) no puede
- * cambiar de dueño ni volver a la banca hasta que termine la jornada en la que entró
- * ({@link DraftPick#getLockedThroughJornada()}): se libera al registrarse su último resultado.
+ * Un Pokémon que entra en un equipo después del draft (robo, trade, compra o swap con la banca) queda bloqueado:
+ * no puede cambiar de dueño ni volver a la banca mientras lo digan las reglas del formato de la liga
+ * ({@link LeagueFormatRules#lockOnEntry}; en el formato normal, hasta que termine la jornada en la que entró).
  */
 @Service
 public class TeamTransferService {
@@ -34,18 +36,24 @@ public class TeamTransferService {
     private final DraftRepository draftRepository;
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
+    private final LineupWithdrawalService lineupWithdrawal;
 
     public TeamTransferService(DraftRepository draftRepository, ScheduleRepository scheduleRepository,
-                               LeagueRepository leagueRepository, JornadaWindowService jornadaWindowService) {
+                               LeagueRepository leagueRepository, LeagueFormatRulesResolver rulesResolver,
+                               LineupWithdrawalService lineupWithdrawal) {
         this.draftRepository = draftRepository;
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
-        this.jornadaWindowService = jornadaWindowService;
+        this.rulesResolver = rulesResolver;
+        this.lineupWithdrawal = lineupWithdrawal;
     }
 
-    /** Draft completado, liga y calendario, leídos de BD, con la ventana de {@code operation} ya comprobada. */
-    public record Market(DraftEntity draft, LeagueEntity league, ScheduleEntity schedule) {}
+    /**
+     * Draft completado, liga y calendario, leídos de BD, con la ventana de {@code operation} ya comprobada, y las
+     * reglas del formato de la liga.
+     */
+    public record Market(DraftEntity draft, LeagueEntity league, ScheduleEntity schedule, LeagueFormatRules rules) {}
 
     public Market openMarket(String leagueId, TeamOperation operation) {
         DraftEntity draft = draftRepository.findLatestByLeagueId(leagueId)
@@ -56,13 +64,11 @@ public class TeamTransferService {
         LeagueEntity league = leagueRepository.findById(leagueId)
                 .orElseThrow(() -> new IllegalArgumentException("Liga no encontrada"));
 
-        boolean open = operation.window == TeamOperation.Window.STEAL
-                ? jornadaWindowService.isStealWindowOpen(schedule, league.getSettings())
-                : jornadaWindowService.isSwapWindowOpen(schedule, league.getSettings());
-        if (!open) {
+        LeagueFormatRules rules = rulesResolver.forLeague(league);
+        if (!rules.isMarketOpen(schedule, league.getSettings(), operation.window)) {
             throw new IllegalStateException(operation.windowClosedMessage);
         }
-        return new Market(draft, league, schedule);
+        return new Market(draft, league, schedule, rules);
     }
 
     /** Miembro de la liga que hace la operación; 403 si no lo es. */
@@ -74,25 +80,16 @@ public class TeamTransferService {
                         "No eres miembro de esta liga"));
     }
 
-    /** Bloqueado mientras la jornada en la que entró al equipo tenga algún resultado pendiente. */
-    public boolean isLocked(DraftPick pick, ScheduleEntity schedule) {
-        Integer jornada = pick.getLockedThroughJornada();
-        return jornada != null && !jornadaWindowService.isJornadaCompleted(schedule, jornada);
+    /** Según las reglas del formato de {@code league}; sin calendario nada está bloqueado. */
+    public boolean isLocked(DraftPick pick, LeagueEntity league, ScheduleEntity schedule) {
+        return schedule != null && rulesResolver.forLeague(league).isLocked(pick, schedule);
     }
 
     /** 409 si {@code pick} sigue bloqueado (ver {@link #isLocked}). */
-    public void requireUnlocked(DraftPick pick, ScheduleEntity schedule) {
-        if (isLocked(pick, schedule)) {
-            throw new IllegalStateException("'" + pick.getPokemonName() + "' está bloqueado hasta que termine la jornada "
-                    + pick.getLockedThroughJornada() + ".");
+    public void requireUnlocked(DraftPick pick, LeagueEntity league, ScheduleEntity schedule) {
+        if (isLocked(pick, league, schedule)) {
+            throw new IllegalStateException(rulesResolver.forLeague(league).lockedMessage(pick, schedule));
         }
-    }
-
-    /** Jornada activa, a la que se ata el bloqueo de lo que entra ahora en un equipo; 409 si la temporada acabó. */
-    public int currentJornada(ScheduleEntity schedule) {
-        return jornadaWindowService.getActiveJornada(schedule)
-                .map(ScheduleEntity.Jornada::getRoundNumber)
-                .orElseThrow(() -> new IllegalStateException("La temporada ha terminado"));
     }
 
     /** Cobra {@code amount} monedas, o 409 si no le llegan. */
@@ -105,6 +102,18 @@ public class TeamTransferService {
         member.setCoinBalance(member.getCoinBalance() - amount);
     }
 
+    /**
+     * 409 si el equipo de {@code username} ya tiene {@link LeagueEntity#maxTeamSize()} Pokémon o más (compra, robo).
+     * {@code hint} dice qué hacer, tras "Tu equipo está lleno (N/M).".
+     */
+    public void requireRoomInTeam(Market market, String username, String hint) {
+        long size = market.draft().teamSize(username);
+        int max = market.league().maxTeamSize();
+        if (size >= max) {
+            throw new IllegalStateException("Tu equipo está lleno (" + size + "/" + max + "). " + hint);
+        }
+    }
+
     public void requireOnBench(DraftEntity draft, String pokemonName) {
         if (draft.ownedPokemonNames().contains(pokemonName.toLowerCase())) {
             throw new IllegalStateException("'" + pokemonName + "' no está en el banquillo");
@@ -112,43 +121,48 @@ public class TeamTransferService {
     }
 
     /**
-     * Cambia de dueño un pick (robo, trade) y lo bloquea hasta que termine {@code jornada}. Conserva el precio
-     * de robo personalizado, que hereda el nuevo dueño.
+     * Cambia de dueño un pick (robo, trade) y lo bloquea según las reglas del mercado. Conserva el precio de robo
+     * personalizado, que hereda el nuevo dueño.
      */
-    public void transfer(DraftPick pick, String newOwner, int jornada, Instant now) {
+    public void transfer(Market market, DraftPick pick, String newOwner, Instant now) {
+        withdrawLineups(market, pick);
         pick.setUsername(newOwner);
-        lock(pick, jornada);
+        market.rules().lockOnEntry(pick, market.schedule());
         pick.setPickedAt(now);
     }
 
-    /** Pokémon de la banca al equipo de {@code username} (compra), bloqueado hasta que termine {@code jornada}. */
-    public DraftPick addFromBench(DraftEntity draft, String username, ClosedListEntity entry, int jornada, Instant now) {
+    /** Pokémon de la banca al equipo de {@code username} (compra), bloqueado según las reglas del mercado. */
+    public DraftPick addFromBench(Market market, String username, ClosedListEntity entry, Instant now) {
         DraftPick pick = new DraftPick(username, entry.getPokemonName(), entry.getPokemonId(),
                 BENCH_PURCHASE_ROUND, now, null, null);
-        lock(pick, jornada);
-        draft.getPicks().add(pick);
+        market.rules().lockOnEntry(pick, market.schedule());
+        market.draft().getPicks().add(pick);
         return pick;
     }
 
     /**
      * Sustituye {@code given} por un Pokémon de la banca en la misma posición del equipo (swap). El que entra
-     * queda bloqueado hasta que termine {@code jornada}.
+     * queda bloqueado según las reglas del mercado.
      */
-    public void replaceWithBench(DraftEntity draft, DraftPick given, ClosedListEntity entry, int jornada) {
+    public void replaceWithBench(Market market, DraftPick given, ClosedListEntity entry) {
+        DraftEntity draft = market.draft();
         int index = draft.getPicks().indexOf(given);
         DraftPick pick = new DraftPick(given.getUsername(), entry.getPokemonName(),
                 entry.getPokemonId(), given.getRound(), given.getPickedAt(), null, null);
-        lock(pick, jornada);
+        market.rules().lockOnEntry(pick, market.schedule());
         draft.getPicks().set(index, pick);
-    }
-
-    private static void lock(DraftPick pick, int jornada) {
-        pick.setLockedThroughJornada(jornada);
-        pick.setLockedUntil(null);
+        withdrawLineups(market, given);
     }
 
     /** El Pokémon vuelve a la banca (liberación). */
-    public void releaseToBench(DraftEntity draft, DraftPick pick) {
-        draft.getPicks().remove(pick);
+    public void releaseToBench(Market market, DraftPick pick) {
+        market.draft().getPicks().remove(pick);
+        withdrawLineups(market, pick);
+    }
+
+    /** {@code pick} deja el equipo de su dueño actual: sus alineaciones sin revelar que lo llevan se retiran. */
+    private void withdrawLineups(Market market, DraftPick pick) {
+        lineupWithdrawal.withdrawContaining(market.schedule(), market.league().getId(), pick.getUsername(),
+                pick.getPokemonName());
     }
 }

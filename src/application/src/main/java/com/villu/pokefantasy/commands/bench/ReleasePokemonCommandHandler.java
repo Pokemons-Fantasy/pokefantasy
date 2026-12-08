@@ -61,7 +61,7 @@ public class ReleasePokemonCommandHandler implements CommandHandler<ReleasePokem
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No tienes a '" + pokemonName + "' en tu equipo"));
-        teamTransferService.requireUnlocked(pick, market.schedule());
+        teamTransferService.requireUnlocked(pick, market.league(), market.schedule());
 
         // Recompensa: el precio de mercado de su tier, lo mismo que cuesta comprarlo del banquillo
         // (el tier está en la closed list, no en el pick)
@@ -75,7 +75,7 @@ public class ReleasePokemonCommandHandler implements CommandHandler<ReleasePokem
 
         // --- Execute ---
 
-        teamTransferService.releaseToBench(draft, pick);
+        teamTransferService.releaseToBench(market, pick);
         draftRepository.save(draft);
 
         // Add coins to member (reward = 0 if tier unknown, safe fallback)

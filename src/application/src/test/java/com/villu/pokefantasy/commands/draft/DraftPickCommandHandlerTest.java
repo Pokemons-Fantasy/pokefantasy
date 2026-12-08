@@ -61,7 +61,8 @@ class DraftPickCommandHandlerTest {
         DraftTurnService draftTurnService = new DraftTurnService();
         handler = new DraftPickCommandHandler(draftRepository, closedListRepository, userRepository,
                 leagueRepository, draftTurnNotifier, draftTurnService,
-                new DraftCompletionService(leagueRepository, scheduleRepository, activityEventRepository, draftTurnService));
+                new DraftCompletionService(leagueRepository, scheduleRepository, activityEventRepository, draftTurnService,
+                        com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new com.villu.pokefantasy.commands.schedule.JornadaWindowService())));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.commands.league;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.league.CurrentDraftService;
 import com.villu.pokefantasy.mediator.CommandHandler;
 import com.villu.pokefantasy.repository.LeagueRepository;
@@ -32,6 +33,8 @@ public class GetMyLeaguesCommandHandler implements CommandHandler<GetMyLeaguesCo
                         .memberCount(league.getMembers().size())
                         .status(league.getStatus())
                         .draftStatus(draftStatuses.get(league.getId()))
+                        .format(league.isExpress() ? LeagueFormat.EXPRESS : LeagueFormat.STANDARD)
+                        .expressWeekend(league.getExpressWeekend())
                         .build())
                 .toList();
     }

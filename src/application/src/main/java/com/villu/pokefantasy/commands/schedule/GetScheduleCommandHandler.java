@@ -1,18 +1,24 @@
 package com.villu.pokefantasy.commands.schedule;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.league.LeagueMembershipGuard;
+import com.villu.pokefantasy.league.format.LeagueFormatRules;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
+import com.villu.pokefantasy.league.format.MarketWindow;
 import com.villu.pokefantasy.mediator.CommandHandler;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.ScheduleRepository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
+import com.villu.pokefantasy.repository.entity.ScheduleEntity.Jornada;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity.MatchLineup;
 import com.villu.pokefantasy.response.ScheduleResponse;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -23,16 +29,16 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
 
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
     private final LeagueMembershipGuard leagueMembershipGuard;
 
     public GetScheduleCommandHandler(ScheduleRepository scheduleRepository,
                                      LeagueRepository leagueRepository,
-                                     JornadaWindowService jornadaWindowService,
+                                     LeagueFormatRulesResolver rulesResolver,
                                      LeagueMembershipGuard leagueMembershipGuard) {
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
-        this.jornadaWindowService = jornadaWindowService;
+        this.rulesResolver = rulesResolver;
         this.leagueMembershipGuard = leagueMembershipGuard;
     }
 
@@ -44,34 +50,38 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
         if (maybeSchedule.isEmpty()) {
             return null;
         }
-        LeagueSettings settings = leagueRepository.findById(command.leagueId())
-                .map(LeagueEntity::getSettings)
-                .orElse(null);
-        return toResponse(maybeSchedule.get(), settings, command.requestingUsername());
+        LeagueEntity league = leagueRepository.findById(command.leagueId()).orElse(null);
+        LeagueSettings settings = league != null ? league.getSettings() : null;
+        ScheduleResponse response = toResponse(maybeSchedule.get(), rulesResolver.forLeague(league), settings,
+                command.requestingUsername());
+        boolean express = league != null && league.isExpress();
+        response.setFormat(express ? LeagueFormat.EXPRESS : LeagueFormat.STANDARD);
+        response.setExpressWeekend(express ? league.getExpressWeekend() : null);
+        return response;
     }
 
-    private ScheduleResponse toResponse(ScheduleEntity entity, LeagueSettings settings, String viewer) {
+    private ScheduleResponse toResponse(ScheduleEntity entity, LeagueFormatRules rules, LeagueSettings settings,
+                                        String viewer) {
         List<ScheduleResponse.JornadaResponse> jornadas = entity.getJornadas() == null
                 ? List.of()
                 : entity.getJornadas().stream()
                         .map(j -> {
-                            String stealDeadline = j.getStartDate() != null
-                                    ? jornadaWindowService.getStealDeadline(j.getStartDate(), settings).toString() : null;
-                            String swapDeadline = j.getStartDate() != null
-                                    ? jornadaWindowService.getSwapDeadline(j.getStartDate(), settings).toString() : null;
-                            boolean periodOpen = jornadaWindowService.isLineupPeriodOpen(entity, j, settings);
-                            boolean periodPending = jornadaWindowService.isLineupPeriodPending(entity, j, settings);
+                            boolean periodOpen = rules.isLineupOpen(entity, j, settings);
+                            boolean periodPending = rules.isLineupPending(entity, j, settings);
                             return ScheduleResponse.JornadaResponse.builder()
                                     .roundNumber(j.getRoundNumber())
                                     .startDate(j.getStartDate())
-                                    .stealDeadline(stealDeadline)
-                                    .swapDeadline(swapDeadline)
-                                    .lineupOpensAt(jornadaWindowService.lineupOpensAt(j, settings)
+                                    .stealDeadline(rules.marketDeadline(j, settings, MarketWindow.STEAL)
                                             .map(LocalDateTime::toString).orElse(null))
-                                    .shiftable(jornadaWindowService.isShiftable(entity, j))
+                                    .swapDeadline(rules.marketDeadline(j, settings, MarketWindow.SWAP)
+                                            .map(LocalDateTime::toString).orElse(null))
+                                    .lineupOpensAt(rules.lineupOpensAt(j, settings)
+                                            .map(LocalDateTime::toString).orElse(null))
+                                    .shiftable(rules.isShiftable(entity, j))
                                     .matches(j.getMatches() == null ? List.of() :
                                             j.getMatches().stream()
-                                                    .map(m -> toMatch(m, viewer, periodOpen, periodPending))
+                                                    .map(m -> toMatch(entity, j, m, settings, viewer, periodOpen,
+                                                            periodPending, rules))
                                                     .collect(Collectors.toList()))
                                     .build();
                         })
@@ -80,21 +90,26 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
         return ScheduleResponse.builder()
                 .leagueId(entity.getLeagueId())
                 .jornadas(jornadas)
-                .stealWindowOpen(jornadaWindowService.isStealWindowOpen(entity, settings))
-                .swapWindowOpen(jornadaWindowService.isSwapWindowOpen(entity, settings))
-                .seasonStarted(jornadaWindowService.hasSeasonStarted(entity, settings))
+                .stealWindowOpen(rules.isMarketOpen(entity, settings, MarketWindow.STEAL))
+                .swapWindowOpen(rules.isMarketOpen(entity, settings, MarketWindow.SWAP))
+                .seasonStarted(rules.hasSeasonStarted(entity, settings))
                 .build();
     }
 
     /**
      * {@code periodOpen}: la jornada del partido admite declarar alineaciones ahora; {@code periodPending}: las
-     * admitirá cuando cierre su mercado.
+     * admitirá cuando cierre su mercado. Con el periodo abierto, las reglas aún pueden impedir declarar (en express,
+     * revelar antes del sábado o con otro revelado protegido): entonces {@code lineupOpen} es false y va el motivo.
      */
-    private static ScheduleResponse.MatchResponse toMatch(Match m, String viewer, boolean periodOpen,
-                                                          boolean periodPending) {
+    private static ScheduleResponse.MatchResponse toMatch(ScheduleEntity schedule, Jornada jornada, Match m,
+                                                          LeagueSettings settings, String viewer, boolean periodOpen,
+                                                          boolean periodPending, LeagueFormatRules rules) {
         boolean revealed = m.lineupsRevealed();
         boolean player = viewer.equals(m.getPlayer1()) || viewer.equals(m.getPlayer2());
         boolean declarable = player && !revealed && m.getStatus() == MatchStatus.PENDING;
+        String blockedReason = declarable && periodOpen
+                ? rules.lineupBlockedReason(schedule, jornada, m, settings, viewer).orElse(null)
+                : null;
         return ScheduleResponse.MatchResponse.builder()
                 .id(m.getId())
                 .player1(m.getPlayer1())
@@ -107,10 +122,12 @@ public class GetScheduleCommandHandler implements CommandHandler<GetScheduleComm
                 .player2LineupSubmitted(m.getPlayer2Lineup() != null)
                 .player1Lineup(revealed || viewer.equals(m.getPlayer1()) ? toLineup(m.getPlayer1Lineup()) : null)
                 .player2Lineup(revealed || viewer.equals(m.getPlayer2()) ? toLineup(m.getPlayer2Lineup()) : null)
-                .lineupOpen(declarable && periodOpen)
+                .lineupOpen(declarable && periodOpen && blockedReason == null)
+                .lineupBlockedReason(blockedReason)
                 .lineupPending(declarable && periodPending)
                 .replayIds(m.getReplayIds())
                 .importWarnings(m.getImportWarnings())
+                .protectedUntil(rules.protectedUntil(m).map(Instant::toString).orElse(null))
                 .build();
     }
 

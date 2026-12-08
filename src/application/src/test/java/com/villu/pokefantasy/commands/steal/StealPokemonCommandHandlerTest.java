@@ -70,7 +70,8 @@ class StealPokemonCommandHandlerTest {
         com.villu.pokefantasy.team.LockFixtures.realJornadaRules(jornadaWindowService);
         handler = new StealPokemonCommandHandler(
                 draftRepository, leagueRepository,
-                userRepository, new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService),
+                userRepository, new com.villu.pokefantasy.team.TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService),
+                        new com.villu.pokefantasy.commands.schedule.LineupWithdrawalService(scheduleRepository, userRepository, pushNotificationPort)),
                 activityEventRepository, pushNotificationPort,
                 new LeagueMemberService(), new StealClauseService(closedListRepository, new TierPricingService()));
 
@@ -124,6 +125,35 @@ class StealPokemonCommandHandlerTest {
         verify(leagueRepository).save(league);
 
         assertThat(result).isEqualTo(VICTIM);
+    }
+
+    @Test
+    void steal_deUnaAlineacionSinRevelar_laRetiraYAvisa() {
+        DraftEntity draft = completedDraftWithPick(VICTIM, TARGET, 6);
+        ScheduleEntity schedule = scheduleWithActiveJornada(2);
+        ScheduleEntity.Match match = schedule.getJornadas().get(1).getMatches().getFirst(); // ash vs brock, pendiente
+        match.setPlayer2Lineup(new ScheduleEntity.MatchLineup(List.of("Charizard"), null, List.of(), Instant.now()));
+        LeagueEntity league = leagueWithTwoMembers(1000, 500);
+        league.setSettings(LeagueSettings.builder().priceTierS(300).build());
+
+        when(draftRepository.findLatestByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(draft));
+        when(scheduleRepository.findByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(schedule));
+        when(jornadaWindowService.isStealWindowOpen(any(), any())).thenReturn(true);
+        when(leagueRepository.findById(LEAGUE_ID)).thenReturn(Optional.of(league));
+        when(closedListRepository.findByPokemonNameIgnoreCaseAndLeagueId(TARGET, LEAGUE_ID))
+                .thenReturn(Optional.of(closedListEntry(TARGET, 6, Tier.S)));
+        UserEntity victimUser = user(VICTIM);
+        victimUser.setFcmTokens(new ArrayList<>(List.of("token-brock")));
+        when(userRepository.findByUsername(VICTIM)).thenReturn(victimUser);
+
+        handler.handle(new StealPokemonCommand(LEAGUE_ID, STEALER, TARGET));
+
+        assertThat(match.getPlayer2Lineup()).isNull();
+        verify(scheduleRepository).save(schedule);
+        ArgumentCaptor<PushMessage> pushes = ArgumentCaptor.forClass(PushMessage.class);
+        verify(pushNotificationPort, times(2)).send(eq(List.of("token-brock")), pushes.capture());
+        assertThat(pushes.getAllValues()).extracting(PushMessage::title)
+                .containsExactlyInAnyOrder("Alineación anulada", "Te han robado un Pokémon");
     }
 
     // ── Concurrencia: draft.save falla → se propaga sin compensar ──────────
@@ -298,6 +328,32 @@ class StealPokemonCommandHandlerTest {
         assertThatThrownBy(() -> handler.handle(new StealPokemonCommand(LEAGUE_ID, STEALER, TARGET)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("suficientes monedas");
+    }
+
+    // ── Equipo lleno ─────────────────────────────────────────────────────────
+
+    @Test
+    void steal_conElEquipoLleno_da409YNoCobraNiGuarda() {
+        DraftEntity draft = completedDraftWithPick(VICTIM, TARGET, 6);
+        draft.getPicks().add(new DraftPick(STEALER, "pikachu", 25, 1, Instant.now(), null, null));
+        draft.getPicks().add(new DraftPick(STEALER, "eevee", 133, 2, Instant.now(), null, null));
+        ScheduleEntity schedule = scheduleWithActiveJornada(2);
+        LeagueEntity league = leagueWithTwoMembers(1000, 500);
+        league.setSettings(LeagueSettings.builder().maxTeamSize(2).priceTierS(300).build());
+
+        when(draftRepository.findLatestByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(draft));
+        when(scheduleRepository.findByLeagueId(LEAGUE_ID)).thenReturn(Optional.of(schedule));
+        when(jornadaWindowService.isStealWindowOpen(any(), any())).thenReturn(true);
+        when(leagueRepository.findById(LEAGUE_ID)).thenReturn(Optional.of(league));
+
+        assertThatThrownBy(() -> handler.handle(new StealPokemonCommand(LEAGUE_ID, STEALER, TARGET)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Tu equipo está lleno (2/2). Libera un Pokémon para robar.");
+        assertThat(getMember(league, STEALER).getCoinBalance()).isEqualTo(1000);
+        assertThat(getMember(league, VICTIM).getCoinBalance()).isEqualTo(500);
+        verify(draftRepository, never()).save(any());
+        verify(leagueRepository, never()).save(any());
+        verify(activityEventRepository, never()).save(any());
     }
 
     // ── Tier B price used ─────────────────────────────────────────────────────

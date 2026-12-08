@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.response;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.MatchStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,6 +22,10 @@ public class ScheduleResponse {
     private boolean swapWindowOpen;
     /** La jornada 1 tiene algún resultado o ya cerró su mercado: la fecha de inicio ya no se cambia. */
     private Boolean seasonStarted;
+    /** Formato de la liga (STANDARD si no tiene uno guardado). */
+    private LeagueFormat format;
+    /** Sábado (yyyy-MM-dd) del torneo de una liga express; null en una liga normal. */
+    private String expressWeekend;
 
     @Data
     @Builder
@@ -65,6 +70,13 @@ public class ScheduleResponse {
         private List<String> replayIds;
         /** Avisos del import (lo que se llevó fuera de la alineación). */
         private List<String> importWarnings;
+        /** Liga express: hasta cuándo (instante ISO) están protegidos los Pokémon de las dos alineaciones reveladas; null si no lo están. */
+        private String protectedUntil;
+        /**
+         * Por qué quien pide no puede declarar ahora aunque el periodo esté abierto (p. ej. en express, revelar antes
+         * del sábado); null si puede o si no le toca.
+         */
+        private String lineupBlockedReason;
     }
 
     @Data

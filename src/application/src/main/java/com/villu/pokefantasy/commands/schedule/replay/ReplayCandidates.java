@@ -84,8 +84,8 @@ public final class ReplayCandidates {
         } else if (!ReplayLog.baseFormat(replay.formatid()).equals(ctx.baseFormat())) {
             reason = "Otro formato";
         } else if (ctx.fromEpoch() != null && (replay.uploadtime() < ctx.fromEpoch()
-                || replay.uploadtime() >= ctx.fromEpoch() + WEEK_SECONDS)) {
-            reason = "Fuera de la semana de la jornada";
+                || ctx.untilEpoch() != null && replay.uploadtime() >= ctx.untilEpoch())) {
+            reason = "Fuera de plazo";
         } else if (log.tie()) {
             reason = "Empate";
         } else if (winnerUsername == null) {

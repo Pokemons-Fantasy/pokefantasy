@@ -15,13 +15,16 @@ public class ListDueWindowRemindersCommandHandler implements CommandHandler<List
     private final ScheduleRepository scheduleRepository;
     private final LeagueRepository leagueRepository;
     private final WindowReminderService windowReminderService;
+    private final ExpressReminderService expressReminderService;
 
     public ListDueWindowRemindersCommandHandler(ScheduleRepository scheduleRepository,
                                                 LeagueRepository leagueRepository,
-                                                WindowReminderService windowReminderService) {
+                                                WindowReminderService windowReminderService,
+                                                ExpressReminderService expressReminderService) {
         this.scheduleRepository = scheduleRepository;
         this.leagueRepository = leagueRepository;
         this.windowReminderService = windowReminderService;
+        this.expressReminderService = expressReminderService;
     }
 
     @Override
@@ -29,7 +32,8 @@ public class ListDueWindowRemindersCommandHandler implements CommandHandler<List
         List<String> leagueIds = new ArrayList<>();
         for (ScheduleEntity schedule : scheduleRepository.findAll()) {
             leagueRepository.findById(schedule.getLeagueId())
-                    .filter(league -> !windowReminderService.due(schedule, league.getSettings()).isEmpty())
+                    .filter(league -> league.isExpress() ? expressReminderService.isDue(league, schedule)
+                            : !windowReminderService.due(schedule, league.getSettings()).isEmpty())
                     .ifPresent(league -> leagueIds.add(league.getId()));
         }
         return leagueIds;

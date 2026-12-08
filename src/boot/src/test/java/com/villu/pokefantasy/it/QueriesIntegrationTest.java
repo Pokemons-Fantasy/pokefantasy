@@ -1,10 +1,13 @@
 package com.villu.pokefantasy.it;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.TradeStatus;
 import com.villu.pokefantasy.migration.MongoIndexInitializer;
 import com.villu.pokefantasy.migration.UserNameLowerMigration;
+import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.TradeRepository;
 import com.villu.pokefantasy.repository.UserRepository;
+import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.TradeEntity;
 import com.villu.pokefantasy.repository.entity.UserEntity;
 import org.bson.Document;
@@ -24,6 +27,7 @@ class QueriesIntegrationTest extends IntegrationTest {
 
     @Autowired private UserRepository userRepository;
     @Autowired private TradeRepository tradeRepository;
+    @Autowired private LeagueRepository leagueRepository;
     @Autowired private UserNameLowerMigration userNameLowerMigration;
     @Autowired private MongoIndexInitializer mongoIndexInitializer;
 
@@ -99,6 +103,31 @@ class QueriesIntegrationTest extends IntegrationTest {
         user("ash");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> user("ash"))
                 .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+    }
+
+    private LeagueEntity league(String name, LeagueFormat format, String weekend) {
+        LeagueEntity league = new LeagueEntity();
+        league.setName(name);
+        league.setFormat(format);
+        league.setExpressWeekend(weekend);
+        return leagueRepository.save(league);
+    }
+
+    /** El import rápido busca las ligas express por formato (guardado como "EXPRESS") y sábado. */
+    @Test
+    void findExpressInPlay_soloExpressDeEsosFindes() {
+        league("Copa", LeagueFormat.EXPRESS, "2026-12-12");
+        league("Copa siguiente", LeagueFormat.EXPRESS, "2026-12-19");
+        league("Liga", null, null);
+
+        assertThat(leagueRepository.findExpressInPlay(List.of("2026-12-12")))
+                .extracting(LeagueEntity::getName).containsExactly("Copa");
+    }
+
+    @Test
+    void expressLeaguesIndex_exists() {
+        assertThat(mongoTemplate.getCollection("leagues").listIndexes().into(new java.util.ArrayList<>()))
+                .anySatisfy(index -> assertThat(index.getString("name")).isEqualTo("format_expressWeekend"));
     }
 
     @Test

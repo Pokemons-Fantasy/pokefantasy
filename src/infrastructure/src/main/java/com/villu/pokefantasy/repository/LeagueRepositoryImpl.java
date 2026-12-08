@@ -1,5 +1,6 @@
 package com.villu.pokefantasy.repository;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.LeagueMember;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +11,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.Optional;
@@ -81,6 +83,13 @@ public class LeagueRepositoryImpl implements LeagueRepository {
     public List<LeagueEntity> findByNameContaining(String text, int limit) {
         Pattern pattern = Pattern.compile(Pattern.quote(text), Pattern.CASE_INSENSITIVE);
         Query query = Query.query(Criteria.where("name").regex(pattern)).with(Sort.by("name")).limit(limit);
+        return mongoTemplate.find(query, LeagueEntity.class);
+    }
+
+    @Override
+    public List<LeagueEntity> findExpressInPlay(Collection<String> saturdays) {
+        Query query = Query.query(Criteria.where("format").is(LeagueFormat.EXPRESS.name())
+                .and("expressWeekend").in(saturdays));
         return mongoTemplate.find(query, LeagueEntity.class);
     }
 }

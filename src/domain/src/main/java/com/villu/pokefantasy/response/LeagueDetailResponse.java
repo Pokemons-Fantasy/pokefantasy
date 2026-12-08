@@ -1,6 +1,7 @@
 package com.villu.pokefantasy.response;
 
 import com.villu.pokefantasy.dto.DraftStatus;
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.LeagueStatus;
 import lombok.Builder;
 import lombok.Data;
@@ -18,4 +19,8 @@ public class LeagueDetailResponse {
     private LeagueStatus status;
     /** Estado del draft vigente (activo o, si no hay, el último); null si la liga no tiene draft. */
     private DraftStatus draftStatus;
+    /** Formato de la liga (las ligas antiguas, sin formato guardado, son STANDARD). */
+    private LeagueFormat format;
+    /** Sábado (yyyy-MM-dd) del torneo de una liga express; null en una liga normal. */
+    private String expressWeekend;
 }

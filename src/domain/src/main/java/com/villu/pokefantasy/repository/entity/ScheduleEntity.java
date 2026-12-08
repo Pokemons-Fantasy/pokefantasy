@@ -26,6 +26,13 @@ public class ScheduleEntity {
 
     private List<Jornada> jornadas;
 
+    /**
+     * Liga express: sábado (ISO) del torneo del que ya se avisó de que empieza / de que quedan 3 h. Si se mueve el
+     * finde, deja de coincidir y se vuelve a avisar.
+     */
+    private String expressStartReminderSentFor;
+    private String expressEndReminderSentFor;
+
     @Data
     @NoArgsConstructor
     public static class Jornada {
@@ -88,6 +95,19 @@ public class ScheduleEntity {
         /** Los dos jugadores la han enviado: se ven las dos y ya no se pueden cambiar. */
         public boolean lineupsRevealed() {
             return player1Lineup != null && player2Lineup != null;
+        }
+
+        /** Cuándo se revelaron: el envío más tardío de las dos alineaciones; {@code null} si aún no lo están. */
+        public Instant revealedAt() {
+            if (!lineupsRevealed()) {
+                return null;
+            }
+            Instant first = player1Lineup.getSubmittedAt();
+            Instant second = player2Lineup.getSubmittedAt();
+            if (first == null || second == null) {
+                return first != null ? first : second;
+            }
+            return first.isAfter(second) ? first : second;
         }
     }
 

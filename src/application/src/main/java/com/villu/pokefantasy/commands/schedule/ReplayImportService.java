@@ -7,6 +7,8 @@ import com.villu.pokefantasy.dto.LeagueRole;
 import com.villu.pokefantasy.dto.LeagueSettings;
 import com.villu.pokefantasy.dto.MatchStatus;
 import com.villu.pokefantasy.exception.ForbiddenOperationException;
+import com.villu.pokefantasy.league.format.LeagueFormatRulesResolver;
+import com.villu.pokefantasy.league.format.ReplayWindow;
 import com.villu.pokefantasy.repository.UserRepository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.ScheduleEntity;
@@ -15,8 +17,6 @@ import com.villu.pokefantasy.repository.entity.ScheduleEntity.Match;
 import com.villu.pokefantasy.repository.entity.UserEntity;
 import org.springframework.stereotype.Service;
 
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -30,13 +30,13 @@ public class ReplayImportService {
 
     private final UserRepository userRepository;
     private final MatchResultService matchResultService;
-    private final JornadaWindowService jornadaWindowService;
+    private final LeagueFormatRulesResolver rulesResolver;
 
     public ReplayImportService(UserRepository userRepository, MatchResultService matchResultService,
-                               JornadaWindowService jornadaWindowService) {
+                               LeagueFormatRulesResolver rulesResolver) {
         this.userRepository = userRepository;
         this.matchResultService = matchResultService;
-        this.jornadaWindowService = jornadaWindowService;
+        this.rulesResolver = rulesResolver;
     }
 
     /**
@@ -64,11 +64,7 @@ public class ReplayImportService {
         Jornada jornada = schedule.getJornadas().stream()
                 .filter(j -> j.getMatches() != null && j.getMatches().contains(match))
                 .findFirst().orElseThrow();
-        Long fromEpoch = jornada.getStartDate() == null ? null
-                : LocalDate.parse(jornada.getStartDate()).with(DayOfWeek.MONDAY)
-                        .atStartOfDay(JornadaWindowService.LEAGUE_ZONE).toEpochSecond();
-        Long marketClosedEpoch = jornadaWindowService.lineupOpensAt(jornada, settings)
-                .map(t -> t.atZone(JornadaWindowService.LEAGUE_ZONE).toEpochSecond()).orElse(null);
+        ReplayWindow window = rulesResolver.forLeague(league).replayWindow(jornada, match, settings);
 
         Set<String> used = new HashSet<>();
         schedule.getJornadas().forEach(j -> j.getMatches().stream()
@@ -76,8 +72,8 @@ public class ReplayImportService {
                 .forEach(m -> m.getReplayIds().stream().map(ReplayCandidates::baseId).forEach(used::add)));
 
         return new ReplayImportContext(match.getPlayer1(), match.getPlayer2(), id1, id2,
-                singles ? "gen9customgame" : "gen9doublescustomgame", fromEpoch, used,
-                match.getPlayer1Lineup(), match.getPlayer2Lineup(), bestOf, marketClosedEpoch);
+                singles ? "gen9customgame" : "gen9doublescustomgame", window.fromEpoch(), window.untilEpoch(), used,
+                match.getPlayer1Lineup(), match.getPlayer2Lineup(), bestOf, window.marketClosedEpoch());
     }
 
     private String showdownIdOf(String username) {

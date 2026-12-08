@@ -16,7 +16,7 @@ class ReplayCandidatesTest {
     private static final long FROM = 1_700_000_000L;
 
     private static ReplayImportContext ctx(MatchLineup ashLineup) {
-        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM,
+        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM, FROM + ReplayCandidates.WEEK_SECONDS,
                 Set.of("used-1"), ashLineup, null, 3, null);
     }
 
@@ -66,7 +66,7 @@ class ReplayCandidatesTest {
                         org.assertj.core.groups.Tuple.tuple("format", "Otro formato"),
                         org.assertj.core.groups.Tuple.tuple("tie", "Empate"),
                         org.assertj.core.groups.Tuple.tuple("used-1", "Ya usado en otro partido"),
-                        org.assertj.core.groups.Tuple.tuple("old", "Fuera de la semana de la jornada"));
+                        org.assertj.core.groups.Tuple.tuple("old", "Fuera de plazo"));
         assertThat(out).noneMatch(ReplayCandidateResponse::isSelectable);
     }
 
@@ -84,7 +84,7 @@ class ReplayCandidatesTest {
         long afterWeek = FROM + ReplayCandidates.WEEK_SECONDS + 1;
 
         assertThat(ReplayCandidates.evaluate(ctx(null), List.of(ok("late", "Ash Ketchum", null, null, afterWeek)))
-                .getFirst().getReason()).isEqualTo("Fuera de la semana de la jornada");
+                .getFirst().getReason()).isEqualTo("Fuera de plazo");
         assertThat(ReplayCandidates.evaluate(ctx(null),
                 List.of(ok("sunday", "Ash Ketchum", null, null, FROM + ReplayCandidates.WEEK_SECONDS - 1)))
                 .getFirst().isSelectable()).isTrue();
@@ -127,7 +127,7 @@ class ReplayCandidatesTest {
     @Test
     void evaluate_withoutDate_noWeekFilter() {
         ReplayImportContext noDate = new ReplayImportContext("ash", "misty", "ashketchum", "mistyw",
-                "gen9doublescustomgame", null, Set.of(), null, null, 3, null);
+                "gen9doublescustomgame", null, null, Set.of(), null, null, 3, null);
 
         assertThat(ReplayCandidates.evaluate(noDate, List.of(ok("r", "Ash Ketchum", null, null, 1L)))
                 .getFirst().isSelectable()).isTrue();
@@ -156,7 +156,7 @@ class ReplayCandidatesTest {
     }
 
     private static ReplayImportContext bo(int bestOf, Long marketClosed) {
-        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM,
+        return new ReplayImportContext("ash", "misty", "ashketchum", "mistyw", "gen9doublescustomgame", FROM, FROM + ReplayCandidates.WEEK_SECONDS,
                 Set.of(), null, null, bestOf, marketClosed);
     }
 

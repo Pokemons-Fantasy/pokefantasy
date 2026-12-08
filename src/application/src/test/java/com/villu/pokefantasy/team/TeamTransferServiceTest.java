@@ -1,6 +1,7 @@
 package com.villu.pokefantasy.team;
 
 import com.villu.pokefantasy.commands.schedule.JornadaWindowService;
+import com.villu.pokefantasy.commands.schedule.LineupWithdrawalService;
 import com.villu.pokefantasy.dto.DraftStatus;
 import com.villu.pokefantasy.dto.LeagueRole;
 import com.villu.pokefantasy.dto.MatchStatus;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +44,7 @@ class TeamTransferServiceTest {
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private LeagueRepository leagueRepository;
     @Mock private JornadaWindowService jornadaWindowService;
+    @Mock private LineupWithdrawalService lineupWithdrawal;
 
     private TeamTransferService service;
     private DraftEntity draft;
@@ -49,7 +52,7 @@ class TeamTransferServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, jornadaWindowService);
+        service = new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(jornadaWindowService), lineupWithdrawal);
         draft = new DraftEntity();
         draft.setStatus(DraftStatus.COMPLETED);
         draft.setPicks(new ArrayList<>(List.of(
@@ -125,7 +128,7 @@ class TeamTransferServiceTest {
 
     /** Servicio con el {@link JornadaWindowService} real: el bloqueo se deriva del calendario. */
     private TeamTransferService withRealWindows() {
-        return new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, new JornadaWindowService());
+        return new TeamTransferService(draftRepository, scheduleRepository, leagueRepository, com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService()), lineupWithdrawal);
     }
 
     private static ScheduleEntity.Jornada jornada(int round, MatchStatus... statuses) {
@@ -149,59 +152,76 @@ class TeamTransferServiceTest {
         return pick;
     }
 
-    @Test
-    void isLocked_jornadaPendiente_true() {
-        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.COMPLETED, MatchStatus.PENDING));
-        assertThat(withRealWindows().isLocked(lockedThrough(2), schedule)).isTrue();
+    // Los casos de la regla de bloqueo están en StandardRulesTest; aquí, que el servicio la usa.
+
+    /** Mercado con la jornada 3 activa y las reglas del formato normal reales. */
+    private TeamTransferService.Market marketAtJornada3() {
+        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.COMPLETED),
+                jornada(3, MatchStatus.PENDING));
+        return new TeamTransferService.Market(draft, league, schedule,
+                com.villu.pokefantasy.league.format.FormatRulesFixtures.standard(new JornadaWindowService()).forLeague(league));
     }
 
     @Test
-    void isLocked_jornadaCompletada_false() {
-        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.COMPLETED, MatchStatus.COMPLETED));
-        assertThat(withRealWindows().isLocked(lockedThrough(2), schedule)).isFalse();
-    }
-
-    @Test
-    void isLocked_resultadoDeshecho_vuelveABloquear() {
-        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.COMPLETED));
-        DraftPick pick = lockedThrough(2);
-        TeamTransferService real = withRealWindows();
-        assertThat(real.isLocked(pick, schedule)).isFalse();
-
-        schedule.getJornadas().get(1).getMatches().getFirst().setStatus(MatchStatus.PENDING);
-        assertThat(real.isLocked(pick, schedule)).isTrue();
-    }
-
-    @Test
-    void isLocked_sinJornada_false() {
-        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.PENDING));
-        assertThat(withRealWindows().isLocked(lockedThrough(null), schedule)).isFalse();
-    }
-
-    @Test
-    void isLocked_jornadaInexistente_false() {
-        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.PENDING), jornada(2, MatchStatus.PENDING));
-        assertThat(withRealWindows().isLocked(lockedThrough(9), schedule)).isFalse();
-    }
-
-    @Test
-    void requireUnlocked_bloqueado_mensaje() {
+    void requireUnlocked_delegaEnLasReglas() {
         ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.PENDING));
         DraftPick pick = lockedThrough(2);
         pick.setPokemonName("Lapras");
 
-        assertThatThrownBy(() -> withRealWindows().requireUnlocked(pick, schedule))
+        assertThatThrownBy(() -> withRealWindows().requireUnlocked(pick, league, schedule))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("'Lapras' está bloqueado hasta que termine la jornada 2.");
-        assertThatCode(() -> withRealWindows().requireUnlocked(lockedThrough(1), schedule)).doesNotThrowAnyException();
+        assertThatCode(() -> withRealWindows().requireUnlocked(lockedThrough(1), league, schedule)).doesNotThrowAnyException();
     }
 
     @Test
-    void currentJornada() {
-        TeamTransferService real = withRealWindows();
-        assertThat(real.currentJornada(schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.PENDING)))).isEqualTo(2);
-        assertThatThrownBy(() -> real.currentJornada(schedule(jornada(1, MatchStatus.COMPLETED))))
-                .isInstanceOf(IllegalStateException.class).hasMessage("La temporada ha terminado");
+    void isLocked_usaLasReglas() {
+        ScheduleEntity schedule = schedule(jornada(1, MatchStatus.COMPLETED), jornada(2, MatchStatus.PENDING));
+        assertThat(withRealWindows().isLocked(lockedThrough(2), league, schedule)).isTrue();
+        assertThat(withRealWindows().isLocked(lockedThrough(1), league, schedule)).isFalse();
+    }
+
+    @Test
+    void isLocked_sinCalendario_false() {
+        assertThat(withRealWindows().isLocked(lockedThrough(2), league, null)).isFalse();
+        assertThatCode(() -> withRealWindows().requireUnlocked(lockedThrough(2), league, null)).doesNotThrowAnyException();
+    }
+
+    // ── requireRoomInTeam ────────────────────────────────────────────────────
+
+    @Test
+    void requireRoomInTeam_conElEquipoLleno_da409ConTamanoYMaximo() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(2).build());
+
+        assertThatThrownBy(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "Libera un Pokémon para robar."))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Tu equipo está lleno (2/2). Libera un Pokémon para robar.");
+    }
+
+    @Test
+    void requireRoomInTeam_porEncimaDelMaximo_daElTamanoReal() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(1).build());
+
+        assertThatThrownBy(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "Libera un Pokémon para robar."))
+                .hasMessage("Tu equipo está lleno (2/1). Libera un Pokémon para robar.");
+    }
+
+    @Test
+    void requireRoomInTeam_conHueco_noLanza() {
+        league.setSettings(com.villu.pokefantasy.dto.LeagueSettings.builder().maxTeamSize(3).build());
+
+        assertThatCode(() -> service.requireRoomInTeam(marketAtJornada3(), "ash", "x")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireRoomInTeam_sinMaxTeamSize_usa10() {
+        for (int i = 0; i < 7; i++) draft.getPicks().add(new DraftPick("ash", "p" + i, i, 3, Instant.EPOCH, null, null));
+        TeamTransferService.Market market = marketAtJornada3();
+        assertThatCode(() -> service.requireRoomInTeam(market, "ash", "x")).doesNotThrowAnyException(); // 9
+
+        draft.getPicks().add(new DraftPick("ash", "p9", 9, 3, Instant.EPOCH, null, null));
+        assertThatThrownBy(() -> service.requireRoomInTeam(market, "ash", "x"))
+                .hasMessage("Tu equipo está lleno (10/10). x");
     }
 
     @Test
@@ -231,7 +251,7 @@ class TeamTransferServiceTest {
 
         rattata.setLockedUntil(now);
 
-        service.transfer(rattata, "misty", 3, now);
+        service.transfer(marketAtJornada3(), rattata, "misty", now);
 
         assertThat(rattata.getUsername()).isEqualTo("misty");
         assertThat(rattata.getPickedAt()).isEqualTo(now);
@@ -241,13 +261,45 @@ class TeamTransferServiceTest {
     }
 
     @Test
+    void transfer_retiraLaAlineacionDelAnteriorDueño() {
+        TeamTransferService.Market market = marketAtJornada3();
+
+        service.transfer(market, draft.getPicks().get(1), "misty", Instant.now());
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "rattata");
+    }
+
+    @Test
+    void replaceWithBench_retiraLaDelQueSale() {
+        TeamTransferService.Market market = marketAtJornada3();
+        ClosedListEntity pidgey = new ClosedListEntity();
+        pidgey.setPokemonName("pidgey");
+        pidgey.setPokemonId(16);
+
+        service.replaceWithBench(market, draft.getPicks().get(1), pidgey);
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "rattata");
+    }
+
+    @Test
+    void releaseToBench_retira() {
+        TeamTransferService.Market market = marketAtJornada3();
+
+        service.releaseToBench(market, draft.getPicks().getFirst());
+
+        verify(lineupWithdrawal).withdrawContaining(market.schedule(), LEAGUE, "ash", "pikachu");
+        assertThat(draft.ownedPokemonNames()).containsExactly("rattata");
+    }
+
+    @Test
     void benchMoves() {
         ClosedListEntity eevee = new ClosedListEntity();
         eevee.setPokemonName("eevee");
         eevee.setPokemonId(133);
         Instant now = Instant.now();
 
-        DraftPick bought = service.addFromBench(draft, "ash", eevee, 3, now);
+        TeamTransferService.Market market = marketAtJornada3();
+        DraftPick bought = service.addFromBench(market, "ash", eevee, now);
         assertThat(bought.getRound()).isEqualTo(TeamTransferService.BENCH_PURCHASE_ROUND);
         assertThat(draft.getPicks()).contains(bought);
         assertThat(bought.getLockedThroughJornada()).isEqualTo(3);
@@ -257,7 +309,7 @@ class TeamTransferServiceTest {
         ClosedListEntity pidgey = new ClosedListEntity();
         pidgey.setPokemonName("pidgey");
         pidgey.setPokemonId(16);
-        service.replaceWithBench(draft, rattata, pidgey, 3);
+        service.replaceWithBench(market, rattata, pidgey);
         DraftPick replaced = draft.getPicks().get(1);
         assertThat(replaced.getPokemonName()).isEqualTo("pidgey");
         assertThat(replaced.getUsername()).isEqualTo("ash");
@@ -266,7 +318,7 @@ class TeamTransferServiceTest {
         assertThat(replaced.getLockedThroughJornada()).isEqualTo(3);
         assertThat(replaced.getLockedUntil()).isNull();
 
-        service.releaseToBench(draft, replaced);
+        service.releaseToBench(market, replaced);
         assertThat(draft.ownedPokemonNames()).containsExactlyInAnyOrder("pikachu", "eevee");
     }
 }

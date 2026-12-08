@@ -1,16 +1,21 @@
 package com.villu.pokefantasy.commands.league;
 
+import com.villu.pokefantasy.dto.LeagueFormat;
 import com.villu.pokefantasy.dto.LeagueRole;
 import com.villu.pokefantasy.dto.LeagueStatus;
 import com.villu.pokefantasy.league.LeagueNamePolicy;
+import com.villu.pokefantasy.league.format.ExpressWeekend;
 import com.villu.pokefantasy.mediator.CommandHandler;
 import com.villu.pokefantasy.repository.LeagueRepository;
 import com.villu.pokefantasy.repository.entity.LeagueEntity;
 import com.villu.pokefantasy.repository.entity.LeagueMember;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+
+import static com.villu.pokefantasy.commands.schedule.JornadaWindowService.LEAGUE_ZONE;
 
 @Service
 public class CreateLeagueCommandHandler implements CommandHandler<CreateLeagueCommand, String> {
@@ -40,6 +45,13 @@ public class CreateLeagueCommandHandler implements CommandHandler<CreateLeagueCo
         league.setCreatedBy(command.creatorUsername());
         league.setStatus(LeagueStatus.SETUP);
         league.setMembers(new ArrayList<>(List.of(new LeagueMember(command.creatorUsername(), LeagueRole.ADMIN, 0))));
+        if (command.format() == LeagueFormat.EXPRESS) {
+            league.setFormat(LeagueFormat.EXPRESS);
+            league.setExpressWeekend(ExpressWeekend.requireValid(command.expressWeekend(), LocalDate.now(LEAGUE_ZONE))
+                    .saturday().toString());
+        } else {
+            league.setFormat(LeagueFormat.STANDARD);
+        }
 
         return leagueRepository.save(league).getId();
     }
